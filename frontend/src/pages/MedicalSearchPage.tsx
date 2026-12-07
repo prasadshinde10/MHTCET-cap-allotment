@@ -179,6 +179,11 @@ export const MedicalSearchPage: React.FC = () => {
   const specialCategoryParam = searchParams.get('special_category') || '';
   const defenceQuotaParam = searchParams.get('defence_quota') || '';
   const hillyAreaParam = searchParams.get('hilly_area') || '';
+  const mccQuotaParam = searchParams.get('mcc_quota') || '';
+  const pwdParam = searchParams.get('pwd') || '';
+  const minorityQuotaParam = searchParams.get('minority_quota') || '';
+  const cwQuotaParam = searchParams.get('cw_quota') || '';
+  const selfFinancedParam = counsellingParam === 'central' ? (searchParams.get('self_financed') || 'no') : '';
   const quotaParam = searchParams.get('quota') || '';
   const genderParam = searchParams.get('gender') || '';
   const includeUnreservedParam = searchParams.get('include_unreserved') !== 'false';
@@ -258,6 +263,11 @@ export const MedicalSearchPage: React.FC = () => {
       special_category: specialCategoryParam || undefined,
       defence_quota: defenceQuotaParam || undefined,
       hilly_area: hillyAreaParam || undefined,
+      mcc_quota: mccQuotaParam || undefined,
+      pwd: pwdParam || undefined,
+      minority_quota: minorityQuotaParam || undefined,
+      cw_quota: cwQuotaParam || undefined,
+      self_financed: selfFinancedParam || undefined,
       quota: quotaParam || undefined,
       gender: genderParam || undefined,
       include_unreserved: includeUnreservedParam,
@@ -269,7 +279,7 @@ export const MedicalSearchPage: React.FC = () => {
     };
   }, [
     counsellingParam, yearParam, roundParam, collegeParam, courseParam, collegeTypeParam,
-    stateParam, cityParam, categoryParam, specialCategoryParam, defenceQuotaParam, hillyAreaParam, quotaParam, genderParam, includeUnreservedParam, rankParam, rankToleranceParam,
+    stateParam, cityParam, categoryParam, specialCategoryParam, defenceQuotaParam, hillyAreaParam, mccQuotaParam, pwdParam, minorityQuotaParam, cwQuotaParam, selfFinancedParam, quotaParam, genderParam, includeUnreservedParam, rankParam, rankToleranceParam,
     pageParam, pageSizeParam, sortParam
   ]);
 
@@ -335,16 +345,43 @@ export const MedicalSearchPage: React.FC = () => {
   // Convert courses to SearchableOption format
   const courseOptions: SearchableOption[] = useMemo(() => {
     if (!filterOptions?.courses) return [];
-    return filterOptions.courses.map((cr) => ({
+    const filtered = counsellingParam === 'state'
+      ? filterOptions.courses.filter(
+          (cr) => !cr.course_code.toLowerCase().includes('nursing') && !cr.course_name.toLowerCase().includes('nursing')
+        )
+      : filterOptions.courses;
+    return filtered.map((cr) => ({
       value: cr.course_code,
       label: `${cr.course_code} - ${cr.course_name}`,
       sublabel: cr.degree_type,
     }));
-  }, [filterOptions]);
+  }, [filterOptions, counsellingParam]);
 
   // Primary social categories
   const categoriesList = useMemo(() => {
-    return filterOptions?.categories || ['OPEN', 'OBC', 'EWS', 'SC', 'ST', 'VJ / NT-A', 'NT1 (NT-B)', 'NT2 (NT-C)', 'NT3 (NT-D)', 'SEBC'];
+    if (filterOptions?.categories) return filterOptions.categories;
+    return counsellingParam === 'central'
+      ? ['OPEN', 'OBC', 'EWS', 'SC', 'ST']
+      : ['OPEN', 'OBC', 'EWS', 'SC', 'ST', 'VJ / NT-A', 'NT1 (NT-B)', 'NT2 (NT-C)', 'NT3 (NT-D)', 'SEBC'];
+  }, [filterOptions, counsellingParam]);
+
+  // Normalized MCC Seat Pools (Central Counselling: 10 core pools; Minority, CW, Self-Financed are separate filters)
+  const mccQuotaOptions = useMemo(() => {
+    if (filterOptions?.mcc_quotas && filterOptions.mcc_quotas.length > 0) {
+      return filterOptions.mcc_quotas;
+    }
+    return [
+      { value: 'aiq', label: 'All India Quota (15% AIQ)' },
+      { value: 'open_aiims_jipmer', label: 'Open Seat Quota (AIIMS / JIPMER)' },
+      { value: 'esic', label: 'ESIC Insured Persons (IP) Quota' },
+      { value: 'nri', label: 'NRI Quota (Non-Resident Indian)' },
+      { value: 'du', label: 'Delhi University / NCR Quota (85% DU)' },
+      { value: 'ipu', label: 'IP University Quota (85% IPU)' },
+      { value: 'jipmer_puducherry', label: 'JIPMER Internal (Puducherry UT Domicile)' },
+      { value: 'amu', label: 'AMU Quota / Internal (Aligarh Muslim Univ.)' },
+      { value: 'foreign', label: 'Foreign Country Quota (AIIMS)' },
+      { value: 'jamia_internal', label: 'Jamia Internal Quota' },
+    ];
   }, [filterOptions]);
 
   // Special reservation categories (State Medical)
@@ -469,6 +506,63 @@ export const MedicalSearchPage: React.FC = () => {
         value: hillyAreaParam === 'only' ? 'Hilly Area Quota (3% HA)' : 'Regular Seats (No HA)',
       });
     }
+    if (mccQuotaParam) {
+      const matchedPool = mccQuotaOptions.find((o) => o.value === mccQuotaParam);
+      filters.push({
+        id: 'mcc_quota',
+        label: 'MCC Seat Pool',
+        value: matchedPool ? matchedPool.label : mccQuotaParam,
+      });
+    }
+    if (pwdParam) {
+      const pwdLabels: Record<string, string> = {
+        only: 'PwD / PH Seats Only',
+        exclude: 'Regular Seats (Non-PwD)',
+        all: 'All Seats (Regular + PwD)',
+      };
+      filters.push({
+        id: 'pwd',
+        label: 'PwD Reservation',
+        value: pwdLabels[pwdParam] || pwdParam,
+      });
+    }
+    if (minorityQuotaParam) {
+      const minLabels: Record<string, string> = {
+        all: 'All Minority Quotas',
+        muslim_all: 'All Muslim Minority',
+        muslim_minority: 'Muslim Minority (Hamdard / Yenepoya)',
+        muslim_open: 'Muslim Quota (Jamia Open)',
+        muslim_obc: 'Muslim OBC (Jamia)',
+        muslim_st: 'Muslim ST (Jamia)',
+        muslim_women: 'Muslim Women (Jamia)',
+        jain_minority: 'Jain Minority (Sumandeep)',
+      };
+      filters.push({
+        id: 'minority_quota',
+        label: 'Minority Quota',
+        value: minLabels[minorityQuotaParam] || minorityQuotaParam,
+      });
+    }
+    if (cwQuotaParam) {
+      const cwLabels: Record<string, string> = {
+        du_cw: 'DU Armed Forces CW',
+        ipu_cw: 'IPU Armed Forces CW',
+        all_cw: 'All Armed Forces CW (DU + IPU)',
+        exclude: 'Exclude CW Seats',
+      };
+      filters.push({
+        id: 'cw_quota',
+        label: 'Armed Forces CW',
+        value: cwLabels[cwQuotaParam] || cwQuotaParam,
+      });
+    }
+    if (counsellingParam === 'central' && selfFinancedParam && selfFinancedParam !== 'no') {
+      filters.push({
+        id: 'self_financed',
+        label: 'Self-Financed / Paid',
+        value: selfFinancedParam === 'yes' ? 'Yes (Paid / Deemed Only)' : 'Include All (Merit + Paid)',
+      });
+    }
     if (quotaParam) {
       filters.push({
         id: 'quota',
@@ -499,8 +593,8 @@ export const MedicalSearchPage: React.FC = () => {
     }
     return filters;
   }, [
-    yearParam, roundParam, stateParam, cityParam, selectedCourses, selectedColleges,
-    collegeTypeParam, categoryParam, specialCategoryParam, defenceQuotaParam, hillyAreaParam, quotaParam, genderParam, rankParam, rankToleranceParam
+    counsellingParam, yearParam, roundParam, stateParam, cityParam, selectedCourses, selectedColleges,
+    collegeTypeParam, categoryParam, specialCategoryParam, defenceQuotaParam, hillyAreaParam, mccQuotaParam, pwdParam, minorityQuotaParam, cwQuotaParam, selfFinancedParam, mccQuotaOptions, quotaParam, genderParam, rankParam, rankToleranceParam
   ]);
 
   const handleRemoveFilter = (filterId: string) => {
@@ -513,6 +607,11 @@ export const MedicalSearchPage: React.FC = () => {
     else if (filterId === 'special_category') updateQueryParam('special_category', null);
     else if (filterId === 'defence_quota') updateQueryParam('defence_quota', null);
     else if (filterId === 'hilly_area') updateQueryParam('hilly_area', null);
+    else if (filterId === 'mcc_quota') updateQueryParam('mcc_quota', null);
+    else if (filterId === 'pwd') updateQueryParam('pwd', null);
+    else if (filterId === 'minority_quota') updateQueryParam('minority_quota', null);
+    else if (filterId === 'cw_quota') updateQueryParam('cw_quota', null);
+    else if (filterId === 'self_financed') updateQueryParam('self_financed', null);
     else if (filterId === 'quota') updateQueryParam('quota', null);
     else if (filterId === 'gender') updateQueryParam('gender', null);
     else if (filterId === 'rank') {
@@ -1440,53 +1539,225 @@ export const MedicalSearchPage: React.FC = () => {
               </div>
             </div>
 
-            {/* Central Quotas & Categories */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            {/* Central Quotas & Categories: 6 Clean Orthogonal Axes */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              {/* Axis 1: Constitutional Candidate Category */}
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">Candidate Category</label>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Candidate Category
+                </label>
                 <select
                   value={categoryParam}
                   onChange={(e) => updateQueryParam('category', e.target.value || null)}
                   className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm text-slate-800 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-500 shadow-xs"
                 >
-                  <option value="">All Categories (OPEN, OBC, EWS, SC, ST, PwD)</option>
+                  <option value="">All Categories (OPEN, OBC, EWS, SC, ST)</option>
                   {categoriesList.map((cat) => (
                     <option key={cat} value={cat}>{cat}</option>
                   ))}
                 </select>
+                {categoryParam && categoryParam !== 'OPEN' && (
+                  <label className="flex items-center gap-1.5 mt-2 text-[11px] text-slate-600 cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={includeUnreservedParam}
+                      onChange={(e) => updateQueryParam('include_unreserved', e.target.checked ? null : 'false')}
+                      className="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 h-3.5 w-3.5"
+                    />
+                    <span>Include Unreserved (OPEN) seats</span>
+                  </label>
+                )}
               </div>
 
+              {/* Axis 2: Dedicated PwD Reservation (Option A) */}
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">
-                  Seat Reservation / Gender
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  PwD Reservation (Horizontal)
                 </label>
                 <select
-                  value={genderParam}
-                  onChange={(e) => updateQueryParam('gender', e.target.value || null)}
-                  className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm text-slate-800 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-500 shadow-xs"
+                  value={pwdParam}
+                  onChange={(e) => updateQueryParam('pwd', e.target.value || null)}
+                  className="w-full bg-white border border-emerald-300 rounded-lg px-3 py-2 text-sm text-emerald-950 font-medium focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-500 shadow-xs"
                 >
-                  <option value="">All Seats (General & Women Quota)</option>
-                  <option value="general">General Seats (Open to All Candidates)</option>
-                  <option value="women">Women Quota Seats Only</option>
+                  <option value="">
+                    {categoryParam ? 'Regular Seats Only (Non-PwD)' : 'All Seats (Regular & PwD)'}
+                  </option>
+                  <option value="only">PwD / PH Seats Only (Combines with Category)</option>
+                  <option value="exclude">Regular Seats Only (Exclude PwD)</option>
+                  <option value="all">All Seats (Include PwD with Category)</option>
                 </select>
+                <span className="block text-[10px] text-slate-400 mt-1">
+                  Enables OBC PwD, SC PwD, EWS PwD, ST PwD
+                </span>
               </div>
 
+              {/* Axis 3: Normalized MCC Seat Pool / Quota (10 Core Pools) */}
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">
-                  MCC Quota / Seat Type ({filterOptions?.quotas?.length || 0} Quotas)
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  MCC Seat Pool / Quota ({mccQuotaOptions.length} Quotas)
                 </label>
                 <select
-                  value={quotaParam}
-                  onChange={(e) => updateQueryParam('quota', e.target.value || null)}
+                  value={mccQuotaParam}
+                  onChange={(e) => updateQueryParam('mcc_quota', e.target.value || null)}
                   className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm text-slate-800 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-500 shadow-xs"
                 >
-                  <option value="">All Central Quotas (AIQ, Open Seat, Deemed...)</option>
-                  {filterOptions?.quotas?.map((q) => (
-                    <option key={q} value={q}>{q}</option>
+                  <option value="">All Central Seat Pools (AIQ, AIIMS, ESIC...)</option>
+                  {mccQuotaOptions.map((opt) => (
+                    <option key={opt.value} value={opt.value}>{opt.label}</option>
                   ))}
                 </select>
+                <span className="block text-[10px] text-slate-400 mt-1">
+                  Normalized across MBBS, BDS, B.Sc. Nursing &amp; all years
+                </span>
+              </div>
+
+              {/* Axis 4: Dedicated Armed Forces (CW) Quota */}
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Armed Forces (CW) Quota
+                </label>
+                <select
+                  value={cwQuotaParam}
+                  onChange={(e) => updateQueryParam('cw_quota', e.target.value || null)}
+                  className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm text-slate-800 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-500 shadow-xs"
+                >
+                  <option value="">All Seats (No CW Filter)</option>
+                  <option value="du_cw">DU Armed Forces CW (Delhi Univ. / NCR)</option>
+                  <option value="ipu_cw">IPU Armed Forces CW (IP Univ.)</option>
+                  <option value="all_cw">All Armed Forces CW (DU + IPU)</option>
+                  <option value="exclude">Exclude Armed Forces CW Seats</option>
+                </select>
+                <span className="block text-[10px] text-slate-400 mt-1">
+                  Combines with Category (OPEN, OBC, EWS, SC, ST)
+                </span>
+              </div>
+
+              {/* Axis 5: Dedicated Minority Quota */}
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Minority Quota
+                </label>
+                <select
+                  value={minorityQuotaParam}
+                  onChange={(e) => updateQueryParam('minority_quota', e.target.value || null)}
+                  className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm text-slate-800 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-500 shadow-xs"
+                >
+                  <option value="">No Minority Filter (All)</option>
+                  <option value="all">All Minority Quotas (Muslim &amp; Jain)</option>
+                  <option value="muslim_all">All Muslim Minority Quotas</option>
+                  <option value="muslim_minority">Muslim Minority (Deemed: Hamdard / Yenepoya)</option>
+                  <option value="muslim_open">Muslim Quota (Jamia - Open)</option>
+                  <option value="muslim_obc">Muslim OBC (Jamia)</option>
+                  <option value="muslim_st">Muslim ST (Jamia)</option>
+                  <option value="muslim_women">Muslim Women (Jamia)</option>
+                  <option value="jain_minority">Jain Minority (Deemed: Sumandeep)</option>
+                </select>
+                <span className="block text-[10px] text-slate-400 mt-1">
+                  Covers Deemed &amp; Jamia Minority seats
+                </span>
+              </div>
+
+              {/* Axis 6: Dedicated Self-Financed / Paid Seats (Default: No) */}
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Self-Financed / Paid Seats
+                </label>
+                <select
+                  value={selfFinancedParam}
+                  onChange={(e) => updateQueryParam('self_financed', e.target.value)}
+                  className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm text-slate-800 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-500 shadow-xs"
+                >
+                  <option value="no">No (Exclude Paid / Deemed) — Default</option>
+                  <option value="yes">Yes (Paid / Deemed / Self-Financed Only)</option>
+                  <option value="all">Include All (Merit + Self-Financed)</option>
+                </select>
+                <span className="block text-[10px] text-slate-400 mt-1">
+                  Deemed Paid, Self-Financed Merit &amp; AMU Self-Finance
+                </span>
               </div>
             </div>
+
+            {/* Contextual Warning Banners for Illogical Central MCC Combinations */}
+            {(selfFinancedParam === 'yes' || ['nri', 'foreign', 'jamia_internal', 'amu'].includes(mccQuotaParam)) &&
+              categoryParam &&
+              categoryParam !== 'OPEN' &&
+              !includeUnreservedParam && (
+                <div className="flex items-center justify-between p-3 rounded-xl bg-amber-50 border border-amber-300 text-xs text-amber-900 shadow-xs animate-in fade-in">
+                  <div className="flex items-center gap-2.5">
+                    <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
+                    <div>
+                      <span className="font-bold">No Caste Reservation in This Pool:</span>{' '}
+                      Paid / Self-Financed, NRI, AMU, and Foreign seats are allocated strictly on Open/Pool merit with no <strong>{categoryParam}</strong> reservation.
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0 ml-3">
+                    <button
+                      type="button"
+                      onClick={() => updateQueryParam('include_unreserved', null)}
+                      className="text-xs bg-white text-amber-800 hover:bg-amber-100 font-semibold px-2.5 py-1 rounded-md border border-amber-300 shadow-xs"
+                    >
+                      Include OPEN
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => updateQueryParam('category', null)}
+                      className="text-xs bg-white text-amber-800 hover:bg-amber-100 font-semibold px-2.5 py-1 rounded-md border border-amber-300 shadow-xs"
+                    >
+                      Clear Category
+                    </button>
+                  </div>
+                </div>
+              )}
+
+            {(Boolean(minorityQuotaParam) ||
+              Boolean(cwQuotaParam && cwQuotaParam !== 'exclude') ||
+              selfFinancedParam === 'yes' ||
+              ['nri', 'foreign', 'jamia_internal', 'jipmer_puducherry'].includes(mccQuotaParam)) &&
+              pwdParam === 'only' && (
+                <div className="flex items-center justify-between p-3 rounded-xl bg-amber-50 border border-amber-300 text-xs text-amber-900 shadow-xs animate-in fade-in">
+                  <div className="flex items-center gap-2.5">
+                    <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
+                    <div>
+                      <span className="font-bold">No PwD Sub-Quota in This Selection:</span>{' '}
+                      Minority, Armed Forces (CW), Self-Financed/Paid, NRI, Foreign, Jamia, and JIPMER Puducherry seats do not have separate PwD sub-quotas (PwD seats exist under AIQ, AIIMS/JIPMER Open Seat, DU, IPU, ESIC, and AMU).
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => updateQueryParam('pwd', null)}
+                    className="text-xs bg-white text-amber-800 hover:bg-amber-100 font-semibold px-2.5 py-1 rounded-md border border-amber-300 shrink-0 ml-3 shadow-xs"
+                  >
+                    Clear PwD
+                  </button>
+                </div>
+              )}
+
+            {(Boolean(minorityQuotaParam) ||
+              selfFinancedParam === 'yes' ||
+              ['nri', 'foreign', 'jamia_internal', 'jipmer_puducherry', 'amu', 'open_aiims_jipmer', 'ipu'].includes(mccQuotaParam)) &&
+              selectedCourses.length === 1 &&
+              selectedCourses[0] === 'B.Sc. Nursing' && (
+                <div className="flex items-center justify-between p-3 rounded-xl bg-amber-50 border border-amber-300 text-xs text-amber-900 shadow-xs animate-in fade-in">
+                  <div className="flex items-center gap-2.5">
+                    <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
+                    <div>
+                      <span className="font-bold">Course &amp; Quota Mismatch:</span>{' '}
+                      This quota selection only applies to MBBS/BDS. For <strong>B.Sc. Nursing</strong>, select <em>All India Quota (15% AIQ)</em>, <em>Delhi University / NCR</em>, <em>ESIC</em>, or <em>Armed Forces (CW)</em>.
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      updateQueryParam('mcc_quota', null);
+                      updateQueryParam('minority_quota', null);
+                      if (selfFinancedParam === 'yes') updateQueryParam('self_financed', 'no');
+                    }}
+                    className="text-xs bg-white text-amber-800 hover:bg-amber-100 font-semibold px-2.5 py-1 rounded-md border border-amber-300 shrink-0 ml-3 shadow-xs"
+                  >
+                    Reset Incompatible
+                  </button>
+                </div>
+              )}
           </div>
         ) : (
           /* State Counselling Filters */
@@ -1743,7 +2014,7 @@ export const MedicalSearchPage: React.FC = () => {
           <span className="text-xs text-slate-500 mr-1">Quick Courses:</span>
           {(counsellingParam === 'central'
             ? ['MBBS', 'BDS', 'B.Sc. Nursing']
-            : ['MBBS', 'BDS', 'BAMS', 'BHMS', 'BPTH', 'B.Sc. Nursing', 'BOTH', 'BUMS']
+            : ['MBBS', 'BDS', 'BAMS', 'BHMS', 'BPTH', 'BOTH', 'BUMS']
           ).map((c) => {
             const isSelected = selectedCourses.includes(c);
             return (

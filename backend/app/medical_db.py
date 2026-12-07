@@ -424,6 +424,85 @@ PWD_CATEGORY_MAP = {
     'NT2 (NT-C)': 'PHNT2',
 }
 
+CENTRAL_PRIMARY_CATEGORIES = ['OPEN', 'OBC', 'EWS', 'SC', 'ST']
+
+# Canonical MCC Seat Pools (10 core institutional/domicile pools; Minority, CW, and Self-Financed have dedicated filters)
+MCC_QUOTA_POOLS = [
+    ("aiq", "All India Quota (15% AIQ)", ["All India Quota (AIQ)%", "B.Sc Nursing All India%"]),
+    ("open_aiims_jipmer", "Open Seat Quota (AIIMS / JIPMER)", ["Open Seat Quota (AIIMS/JIPMER)%"]),
+    ("esic", "ESIC Insured Persons (IP) Quota", [
+        "ESIC Quota%", "Employee s State Insurance Scheme%", "Employees State Insurance Scheme%"
+    ]),
+    ("nri", "NRI Quota (Non-Resident Indian)", [
+        "NRI Quota%", "Non- Resident Indian%", "Non-Resident Indian%"
+    ]),
+    ("du", "Delhi University / NCR Quota (85% DU)", [
+        "Delhi University Quota (DU)%", "B.Sc Nursing Delhi NCR -%"
+    ]),
+    ("ipu", "IP University Quota (85% IPU)", ["IP University Quota (IPU)%"]),
+    ("jipmer_puducherry", "JIPMER Internal (Puducherry UT Domicile)", ["Internal -%Puducher%"]),
+    ("amu", "AMU Quota / Internal (Aligarh Muslim Univ.)", ["AMU Quota%", "(AMU)%"]),
+    ("foreign", "Foreign Country Quota (AIIMS)", ["Foreign Country Quota%"]),
+    ("jamia_internal", "Jamia Internal Quota", ["Jamia Internal Quota%"]),
+]
+
+MCC_LEGACY_POOLS = [
+    ("deemed_paid", "Deemed / Paid Seats (Self-Financed)", [
+        "Deemed / Paid Seats Quota%", "Deemed/ Paid Seats Quota%",
+        "Self-Financed Merit Seat%", "Self- Financed Merit Seat%"
+    ]),
+    ("cw_delhi", "Armed Forces CW Quota (Delhi DU / IPU)", [
+        "Delhi NCR Children/%", "B.Sc Nursing Delhi NCR CW%", "B.Sc Nursing IP CW%"
+    ]),
+    ("muslim_minority", "Muslim Minority Quota (Deemed / Jamia)", ["Muslim %"]),
+    ("jain_minority", "Jain Minority Quota (Deemed)", ["Jain Minority Quota%"]),
+]
+
+MCC_QUOTA_POOL_MAP = {val: (label, pats) for val, label, pats in (MCC_QUOTA_POOLS + MCC_LEGACY_POOLS)}
+MCC_QUOTA_LABEL_MAP = {label: (val, pats) for val, label, pats in (MCC_QUOTA_POOLS + MCC_LEGACY_POOLS)}
+
+MCC_MINORITY_MAP = {
+    "all": ["Muslim %", "Jain Minority Quota%"],
+    "muslim_all": ["Muslim %"],
+    "muslim_minority": ["Muslim Minority Quota%"],
+    "muslim_open": ["Muslim Quota%"],
+    "muslim_obc": ["Muslim OBC Quota%"],
+    "muslim_st": ["Muslim ST Quota%"],
+    "muslim_women": ["Muslim Women Quota%"],
+    "jain_minority": ["Jain Minority Quota%"],
+}
+
+MCC_CW_MAP = {
+    "all_cw": ["Delhi NCR Children/%", "B.Sc Nursing Delhi NCR CW%", "B.Sc Nursing IP CW%"],
+    "du_cw": ["Delhi NCR Children/%DU Quota%", "B.Sc Nursing Delhi NCR CW%"],
+    "ipu_cw": ["Delhi NCR Children/%IP Quota%", "B.Sc Nursing IP CW%"],
+}
+
+MCC_SELF_FINANCED_PATTERNS = [
+    "Deemed / Paid Seats Quota%",
+    "Deemed/ Paid Seats Quota%",
+    "Self-Financed Merit Seat%",
+    "Self- Financed Merit Seat%",
+    "(AMU) Self finance%",
+    "(AMU)Self finance%",
+]
+
+
+def _sql_like_to_regex(pattern: str) -> str:
+    escaped = re.escape(pattern).replace("%", ".*").replace("_", ".")
+    return f"^{escaped}$"
+
+
+def _build_mcc_quota_options(raw_quotas: List[str]) -> List[Dict[str, str]]:
+    """Returns canonical MCC Seat Pool options that have matching rows in raw_quotas."""
+    options: List[Dict[str, str]] = []
+    for val, label, pats in MCC_QUOTA_POOLS:
+        regexes = [re.compile(_sql_like_to_regex(p), re.IGNORECASE) for p in pats]
+        if any(any(rx.match(q) for rx in regexes) for q in raw_quotas):
+            options.append({"value": val, "label": label})
+    return options
+
+
 
 def fetch_medical_filter_options(counselling_type: Optional[str] = None) -> Dict[str, Any]:
     """
@@ -503,13 +582,15 @@ def fetch_medical_filter_options(counselling_type: Optional[str] = None) -> Dict
             ]
 
             special_categories = []
-            if is_state or not is_central:
+            mcc_quotas = []
+            if is_state:
                 categories = [c for c in STATE_PRIMARY_CATEGORIES if c in raw_categories]
                 special_categories = [c for c in STATE_SPECIAL_CATEGORIES if c in raw_categories]
                 quotas = [q for q in raw_quotas if q not in GENERATED_BY_FILTER_A_AND_B]
             else:
-                categories = raw_categories
-                quotas = raw_quotas
+                categories = [c for c in CENTRAL_PRIMARY_CATEGORIES if c in raw_categories]
+                mcc_quotas = _build_mcc_quota_options(raw_quotas)
+                quotas = [opt["label"] for opt in mcc_quotas]
             states = [
                 r[0] for r in conn.execute(text(f"""
                     SELECT DISTINCT col.state
@@ -538,6 +619,7 @@ def fetch_medical_filter_options(counselling_type: Optional[str] = None) -> Dict
                 "categories": categories,
                 "special_categories": special_categories,
                 "quotas": quotas,
+                "mcc_quotas": mcc_quotas,
                 "states": states,
                 "cities": cities,
             }
@@ -610,13 +692,15 @@ def fetch_medical_filter_options(counselling_type: Optional[str] = None) -> Dict
         raw_quotas = [r["quota_category"] for r in cur.fetchall() if r["quota_category"]]
 
         special_categories = []
-        if is_state or not is_central:
+        mcc_quotas = []
+        if is_state:
             categories = [c for c in STATE_PRIMARY_CATEGORIES if c in raw_categories]
             special_categories = [c for c in STATE_SPECIAL_CATEGORIES if c in raw_categories]
             quotas = [q for q in raw_quotas if q not in GENERATED_BY_FILTER_A_AND_B]
         else:
-            categories = raw_categories
-            quotas = raw_quotas
+            categories = [c for c in CENTRAL_PRIMARY_CATEGORIES if c in raw_categories]
+            mcc_quotas = _build_mcc_quota_options(raw_quotas)
+            quotas = [opt["label"] for opt in mcc_quotas]
 
         cur.execute(f"""
             SELECT DISTINCT col.state 
@@ -645,6 +729,7 @@ def fetch_medical_filter_options(counselling_type: Optional[str] = None) -> Dict
             "categories": categories,
             "special_categories": special_categories,
             "quotas": quotas,
+            "mcc_quotas": mcc_quotas,
             "states": states,
             "cities": cities,
         }
@@ -667,6 +752,11 @@ def query_medical_cutoffs(
     special_category: Optional[str] = None,
     defence_quota: Optional[str] = None,
     hilly_area: Optional[str] = None,
+    mcc_quota: Optional[str] = None,
+    pwd: Optional[str] = None,
+    minority_quota: Optional[str] = None,
+    cw_quota: Optional[str] = None,
+    self_financed: Optional[str] = None,
     quota: Optional[str] = None,
     gender: Optional[str] = None,
     include_unreserved: bool = True,
@@ -865,7 +955,109 @@ def query_medical_cutoffs(
         elif ha_val in ("exclude", "no"):
             where_clauses.append("(c.quota_category NOT LIKE 'H%' OR c.quota_category = 'HA')")
 
-    # Category and Special Category filtering
+    # Normalized Central MCC Seat Pool filter (collapses 127 raw strings into 10 core pools)
+    resolved_mcc_pool = None
+    if mcc_quota:
+        mq_list = [m.strip() for m in re.split(r"\|\||,", mcc_quota) if m.strip()]
+        like_patterns: List[str] = []
+        for mq in mq_list:
+            if mq in MCC_QUOTA_POOL_MAP:
+                resolved_mcc_pool = mq
+                like_patterns.extend(MCC_QUOTA_POOL_MAP[mq][1])
+            elif mq in MCC_QUOTA_LABEL_MAP:
+                resolved_mcc_pool = MCC_QUOTA_LABEL_MAP[mq][0]
+                like_patterns.extend(MCC_QUOTA_LABEL_MAP[mq][1])
+        if like_patterns:
+            if is_pg:
+                or_parts = []
+                for idx, pat in enumerate(like_patterns):
+                    pname = f"mcc_pat_{idx}"
+                    or_parts.append(f"c.quota_category ILIKE :{pname}")
+                    params[pname] = pat
+                where_clauses.append(f"({' OR '.join(or_parts)})")
+            else:
+                or_parts = ["c.quota_category LIKE ?" for _ in like_patterns]
+                where_clauses.append(f"({' OR '.join(or_parts)})")
+                sqlite_params.extend(like_patterns)
+
+    # Dedicated Minority Quota filter (Central MCC)
+    if minority_quota:
+        min_key = minority_quota.strip().lower()
+        min_pats = MCC_MINORITY_MAP.get(min_key)
+        if min_pats:
+            if is_pg:
+                or_parts = []
+                for idx, pat in enumerate(min_pats):
+                    pname = f"min_pat_{idx}"
+                    or_parts.append(f"c.quota_category ILIKE :{pname}")
+                    params[pname] = pat
+                where_clauses.append(f"({' OR '.join(or_parts)})")
+            else:
+                or_parts = ["c.quota_category LIKE ?" for _ in min_pats]
+                where_clauses.append(f"({' OR '.join(or_parts)})")
+                sqlite_params.extend(min_pats)
+
+    # Dedicated Armed Forces (CW) Quota filter (Central MCC: DU CW, IPU CW, All CW, Exclude)
+    if cw_quota:
+        cw_key = cw_quota.strip().lower()
+        if cw_key == "exclude":
+            all_cw_pats = MCC_CW_MAP["all_cw"]
+            if is_pg:
+                and_parts = []
+                for idx, pat in enumerate(all_cw_pats):
+                    pname = f"cw_exc_{idx}"
+                    and_parts.append(f"c.quota_category NOT ILIKE :{pname}")
+                    params[pname] = pat
+                where_clauses.append(f"({' AND '.join(and_parts)})")
+            else:
+                and_parts = ["c.quota_category NOT LIKE ?" for _ in all_cw_pats]
+                where_clauses.append(f"({' AND '.join(and_parts)})")
+                sqlite_params.extend(all_cw_pats)
+        elif cw_key in MCC_CW_MAP:
+            cw_pats = MCC_CW_MAP[cw_key]
+            if is_pg:
+                or_parts = []
+                for idx, pat in enumerate(cw_pats):
+                    pname = f"cw_pat_{idx}"
+                    or_parts.append(f"c.quota_category ILIKE :{pname}")
+                    params[pname] = pat
+                where_clauses.append(f"({' OR '.join(or_parts)})")
+            else:
+                or_parts = ["c.quota_category LIKE ?" for _ in cw_pats]
+                where_clauses.append(f"({' OR '.join(or_parts)})")
+                sqlite_params.extend(cw_pats)
+
+    # Dedicated Self-Financed / Paid Seats filter (Central MCC: Deemed/Paid + Self-Financed + AMU Self-Finance)
+    if self_financed:
+        sf_val = self_financed.strip().lower()
+        if sf_val in ("yes", "only", "true"):
+            if is_pg:
+                or_parts = []
+                for idx, pat in enumerate(MCC_SELF_FINANCED_PATTERNS):
+                    pname = f"sf_yes_{idx}"
+                    or_parts.append(f"c.quota_category ILIKE :{pname}")
+                    params[pname] = pat
+                where_clauses.append(f"({' OR '.join(or_parts)})")
+            else:
+                or_parts = ["c.quota_category LIKE ?" for _ in MCC_SELF_FINANCED_PATTERNS]
+                where_clauses.append(f"({' OR '.join(or_parts)})")
+                sqlite_params.extend(MCC_SELF_FINANCED_PATTERNS)
+        elif sf_val in ("no", "exclude", "false"):
+            if is_pg:
+                and_parts = []
+                for idx, pat in enumerate(MCC_SELF_FINANCED_PATTERNS):
+                    pname = f"sf_no_{idx}"
+                    and_parts.append(f"c.quota_category NOT ILIKE :{pname}")
+                    params[pname] = pat
+                where_clauses.append(f"({' AND '.join(and_parts)})")
+            else:
+                and_parts = ["c.quota_category NOT LIKE ?" for _ in MCC_SELF_FINANCED_PATTERNS]
+                where_clauses.append(f"({' AND '.join(and_parts)})")
+                sqlite_params.extend(MCC_SELF_FINANCED_PATTERNS)
+
+    # Category, PwD, and Special Category filtering
+    is_central_mode = not (counselling_type and counselling_type.lower().strip() in ("state", "maha", "state_cet", "maharashtra"))
+
     if special_category and special_category.strip().lower() not in ("defense", "defence"):
         spec_val = special_category.strip()
         if category and category.strip().upper() != 'OPEN':
@@ -889,6 +1081,86 @@ def query_medical_cutoffs(
             else:
                 where_clauses.append("c.base_category = ?")
                 sqlite_params.append(spec_val)
+    elif is_central_mode and (pwd or category) and not active_def:
+        pwd_val = (pwd or "").strip().lower()
+        raw_cat_list = [cat.strip() for cat in re.split(r"\|\||,", category) if cat.strip()] if category else []
+        legacy_non_const = any(c not in CENTRAL_PRIMARY_CATEGORIES for c in raw_cat_list)
+
+        if legacy_non_const:
+            # Backward compatibility for bookmarks with base_category = 'PwD / PH', 'Minority', 'NRI / IQ'
+            if is_pg:
+                where_clauses.append("c.base_category = ANY(:cat_list)")
+                params["cat_list"] = raw_cat_list
+            else:
+                placeholders = ",".join(["?"] * len(raw_cat_list))
+                where_clauses.append(f"c.base_category IN ({placeholders})")
+                sqlite_params.extend(raw_cat_list)
+        else:
+            cat_list = list(raw_cat_list)
+            if cat_list and include_unreserved and not any(c.upper() == 'OPEN' for c in cat_list):
+                cat_list.append('OPEN')
+
+            def _pwd_suffix_for(c_name: str) -> str:
+                return "%- Open PwD" if c_name.upper() == "OPEN" else f"%- {c_name.upper()} PwD"
+
+            open_special_pool = bool(minority_quota) or (resolved_mcc_pool in ("nri", "foreign", "jain_minority", "muslim_minority"))
+
+            if pwd_val == "only":
+                where_clauses.append("c.quota_category LIKE '%PwD%'")
+                if cat_list:
+                    pwd_pats = [_pwd_suffix_for(c_name) for c_name in cat_list]
+                    if is_pg:
+                        or_parts = []
+                        for idx, pat in enumerate(pwd_pats):
+                            pname = f"pwd_cat_{idx}"
+                            or_parts.append(f"c.quota_category ILIKE :{pname}")
+                            params[pname] = pat
+                        where_clauses.append(f"({' OR '.join(or_parts)})")
+                    else:
+                        or_parts = ["c.quota_category LIKE ?" for _ in pwd_pats]
+                        where_clauses.append(f"({' OR '.join(or_parts)})")
+                        sqlite_params.extend(pwd_pats)
+            elif pwd_val == "all":
+                if cat_list:
+                    pwd_pats = [_pwd_suffix_for(c_name) for c_name in cat_list]
+                    if is_pg:
+                        base_cond = "c.base_category = ANY(:cat_list)"
+                        params["cat_list"] = cat_list
+                        or_parts = [base_cond]
+                        if open_special_pool and any(c.upper() == "OPEN" for c in cat_list):
+                            or_parts.append("c.quota_category ILIKE '%- Open'")
+                        for idx, pat in enumerate(pwd_pats):
+                            pname = f"pwd_cat_all_{idx}"
+                            or_parts.append(f"c.quota_category ILIKE :{pname}")
+                            params[pname] = pat
+                        where_clauses.append(f"({' OR '.join(or_parts)})")
+                    else:
+                        placeholders = ",".join(["?"] * len(cat_list))
+                        or_parts = [f"c.base_category IN ({placeholders})"]
+                        sqlite_params.extend(cat_list)
+                        if open_special_pool and any(c.upper() == "OPEN" for c in cat_list):
+                            or_parts.append("c.quota_category LIKE '%- Open'")
+                        for pat in pwd_pats:
+                            or_parts.append("c.quota_category LIKE ?")
+                            sqlite_params.append(pat)
+                        where_clauses.append(f"({' OR '.join(or_parts)})")
+            else:
+                # Option A: Default (when Category is chosen) or explicit pwd='exclude' -> Non-PwD only
+                where_clauses.append("c.quota_category NOT LIKE '%PwD%'")
+                if cat_list:
+                    if is_pg:
+                        params["cat_list"] = cat_list
+                        if open_special_pool and any(c.upper() == "OPEN" for c in cat_list):
+                            where_clauses.append("(c.base_category = ANY(:cat_list) OR c.quota_category ILIKE '%- Open')")
+                        else:
+                            where_clauses.append("c.base_category = ANY(:cat_list)")
+                    else:
+                        placeholders = ",".join(["?"] * len(cat_list))
+                        sqlite_params.extend(cat_list)
+                        if open_special_pool and any(c.upper() == "OPEN" for c in cat_list):
+                            where_clauses.append(f"(c.base_category IN ({placeholders}) OR c.quota_category LIKE '%- Open')")
+                        else:
+                            where_clauses.append(f"c.base_category IN ({placeholders})")
     elif category and not active_def:
         cat_list = [cat.strip() for cat in re.split(r"\|\||,", category) if cat.strip()]
         if include_unreserved and not any(c.upper() == 'OPEN' for c in cat_list):
@@ -902,7 +1174,7 @@ def query_medical_cutoffs(
             where_clauses.append(f"c.base_category IN ({placeholders})")
             sqlite_params.extend(cat_list)
 
-    # Quota Category
+    # Quota Category (raw quota string for backward compatibility)
     if quota:
         q_list = [q.strip() for q in re.split(r"\|\||,", quota) if q.strip()]
         if is_pg:

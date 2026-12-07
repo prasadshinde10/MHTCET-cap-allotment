@@ -16,6 +16,11 @@ export interface MedicalCourseItem {
   degree_type: string;
 }
 
+export interface MccQuotaOption {
+  value: string;
+  label: string;
+}
+
 export interface MedicalFilterOptions {
   academic_years: string[];
   rounds: string[];
@@ -25,6 +30,7 @@ export interface MedicalFilterOptions {
   categories: string[];
   special_categories?: string[];
   quotas: string[];
+  mcc_quotas?: MccQuotaOption[];
   states?: string[];
   cities?: string[];
 }
@@ -77,6 +83,11 @@ export interface MedicalCutoffParams {
   special_category?: string;
   defence_quota?: string;
   hilly_area?: string;
+  mcc_quota?: string;
+  pwd?: string;
+  minority_quota?: string;
+  cw_quota?: string;
+  self_financed?: string;
   quota?: string;
   gender?: string;
   include_unreserved?: boolean;
@@ -144,6 +155,11 @@ export const getMedicalExportUrl = (params: MedicalCutoffParams): string => {
   if (params.special_category) searchParams.set('special_category', params.special_category);
   if (params.defence_quota) searchParams.set('defence_quota', params.defence_quota);
   if (params.hilly_area) searchParams.set('hilly_area', params.hilly_area);
+  if (params.mcc_quota) searchParams.set('mcc_quota', params.mcc_quota);
+  if (params.pwd) searchParams.set('pwd', params.pwd);
+  if (params.minority_quota) searchParams.set('minority_quota', params.minority_quota);
+  if (params.cw_quota) searchParams.set('cw_quota', params.cw_quota);
+  if (params.self_financed) searchParams.set('self_financed', params.self_financed);
   if (params.quota) searchParams.set('quota', params.quota);
   if (params.gender) searchParams.set('gender', params.gender);
   if (params.student_rank) searchParams.set('student_rank', params.student_rank.toString());

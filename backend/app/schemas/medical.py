@@ -18,6 +18,11 @@ class MedicalCourseItem(BaseModel):
     degree_type: str
 
 
+class MccQuotaOption(BaseModel):
+    value: str
+    label: str
+
+
 class MedicalFilterOptions(BaseModel):
     academic_years: List[str]
     rounds: List[str]
@@ -27,6 +32,7 @@ class MedicalFilterOptions(BaseModel):
     categories: List[str]
     special_categories: Optional[List[str]] = []
     quotas: List[str]
+    mcc_quotas: Optional[List[MccQuotaOption]] = []
     states: Optional[List[str]] = []
     cities: Optional[List[str]] = []
 

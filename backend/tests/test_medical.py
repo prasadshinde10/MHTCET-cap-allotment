@@ -147,3 +147,67 @@ def test_medical_normalized_state_filters():
     ha_quotas = set(item["quota_category"] for item in ha_data["items"])
     assert "HOBC" in ha_quotas
 
+
+def test_medical_normalized_central_filters():
+    # 1. Filter options return 5 constitutional categories and 10 core mcc_quotas
+    opt_resp = client.get("/api/medical/filter-options?counselling_type=central")
+    assert opt_resp.status_code == 200
+    opt_data = opt_resp.json()
+    assert opt_data["categories"] == ["OPEN", "OBC", "EWS", "SC", "ST"]
+    assert opt_data["special_categories"] == []
+    assert len(opt_data["mcc_quotas"]) == 10
+
+    # 2. Self-financed / Paid Seats filter (yes = 726 total including AMU self finance; no = excludes them)
+    sf_yes = client.get("/api/medical/cutoffs?counselling_type=central&self_financed=yes")
+    assert sf_yes.status_code == 200
+    assert sf_yes.json()["total"] == 726
+
+    sf_no = client.get("/api/medical/cutoffs?counselling_type=central&self_financed=no")
+    assert sf_no.status_code == 200
+    assert sf_no.json()["total"] == 18335 - 726
+
+    # 3. Legacy mcc_quota=deemed_paid still works (714 total)
+    deemed_resp = client.get("/api/medical/cutoffs?counselling_type=central&mcc_quota=deemed_paid")
+    assert deemed_resp.status_code == 200
+    assert deemed_resp.json()["total"] == 714
+
+    # 4. ESIC unifies ESIC Quota + Employee s State Insurance Scheme + ESI-IP Nursing (522 total)
+    esic_resp = client.get("/api/medical/cutoffs?counselling_type=central&mcc_quota=esic")
+    assert esic_resp.status_code == 200
+    assert esic_resp.json()["total"] == 522
+
+    # 5. NRI unifies all 6 NRI / Non-Resident Indian variants (386 total)
+    nri_resp = client.get("/api/medical/cutoffs?counselling_type=central&mcc_quota=nri")
+    assert nri_resp.status_code == 200
+    assert nri_resp.json()["total"] == 386
+
+    # 6. AIQ + B.Sc. Nursing merges B.Sc Nursing All India seamlessly (196 total)
+    nursing_aiq = client.get("/api/medical/cutoffs?counselling_type=central&mcc_quota=aiq&course_name=B.Sc.+Nursing")
+    assert nursing_aiq.status_code == 200
+    assert nursing_aiq.json()["total"] == 196
+
+    # 7. Dedicated Minority Quota filter (all=51, muslim_obc=6, muslim_women=6, jain_minority=12)
+    assert client.get("/api/medical/cutoffs?counselling_type=central&minority_quota=all").json()["total"] == 51
+    assert client.get("/api/medical/cutoffs?counselling_type=central&minority_quota=muslim_obc").json()["total"] == 6
+    assert client.get("/api/medical/cutoffs?counselling_type=central&minority_quota=muslim_women").json()["total"] == 6
+    assert client.get("/api/medical/cutoffs?counselling_type=central&minority_quota=jain_minority").json()["total"] == 12
+
+    # 8. Dedicated Armed Forces CW Quota filter (du_cw=130, ipu_cw=56, all_cw=186)
+    assert client.get("/api/medical/cutoffs?counselling_type=central&cw_quota=du_cw").json()["total"] == 130
+    assert client.get("/api/medical/cutoffs?counselling_type=central&cw_quota=ipu_cw").json()["total"] == 56
+    assert client.get("/api/medical/cutoffs?counselling_type=central&cw_quota=all_cw").json()["total"] == 186
+
+    # 9. Option A: OBC + default pwd excludes PwD seats
+    obc_reg = client.get("/api/medical/cutoffs?counselling_type=central&mcc_quota=aiq&category=OBC&include_unreserved=false&page_size=20")
+    assert obc_reg.status_code == 200
+    obc_reg_data = obc_reg.json()
+    assert obc_reg_data["total"] > 0
+    assert all("PwD" not in item["quota_category"] for item in obc_reg_data["items"])
+
+    # 10. OBC + pwd=only strictly returns OBC PwD when include_unreserved=false
+    obc_pwd = client.get("/api/medical/cutoffs?counselling_type=central&mcc_quota=aiq&category=OBC&pwd=only&include_unreserved=false&page_size=20")
+    assert obc_pwd.status_code == 200
+    obc_pwd_data = obc_pwd.json()
+    assert obc_pwd_data["total"] > 0
+    assert all(item["quota_category"] == "All India Quota (AIQ) - OBC PwD" for item in obc_pwd_data["items"])
+
