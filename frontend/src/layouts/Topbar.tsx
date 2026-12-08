@@ -31,6 +31,12 @@ export const Topbar: React.FC = () => {
         desc: 'App version, database overview, and desktop updates',
       };
     }
+    if (path.startsWith('/toppers')) {
+      return {
+        title: 'Toppers Choices',
+        desc: 'Where JEE Advanced & NEET-UG Top 3 rankers chose admission',
+      };
+    }
     return {
       title: 'Cutoff Search',
       desc: 'Candidate preference evaluation across CAP Rounds 1–4',

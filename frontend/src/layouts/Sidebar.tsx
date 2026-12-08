@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { NavLink } from 'react-router-dom';
-import { Search, History, LogOut, GraduationCap, ShieldCheck, UploadCloud, Award, School, Landmark, Stethoscope, Building, Settings as SettingsIcon, Sparkles } from 'lucide-react';
+import { Search, History, LogOut, GraduationCap, ShieldCheck, UploadCloud, Award, School, Landmark, Stethoscope, Building, Settings as SettingsIcon, Sparkles, Trophy } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import { cn } from '../utils/utils';
 import { useQuery } from '@tanstack/react-query';
@@ -59,6 +59,12 @@ export const Sidebar: React.FC = () => {
       to: '/medical',
       icon: Stethoscope,
       badge: 'NEET',
+    },
+    {
+      name: 'Toppers Choices',
+      to: '/toppers',
+      icon: Trophy,
+      badge: 'Top 3',
     },
     {
       name: 'Upload & Parse PDF',

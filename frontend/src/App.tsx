@@ -9,6 +9,7 @@ import { CsabSearchPage } from './pages/CsabSearchPage';
 import { IiserSearchPage } from './pages/IiserSearchPage';
 import { BitsSearchPage } from './pages/BitsSearchPage';
 import { MedicalSearchPage } from './pages/MedicalSearchPage';
+import { ToppersChoicesPage } from './pages/ToppersChoicesPage';
 import { SearchHistoryPage } from './pages/SearchHistoryPage';
 import { ImportNewPage } from './pages/ImportNewPage';
 import { SettingsPage } from './pages/SettingsPage';
@@ -32,6 +33,7 @@ const App: React.FC = () => {
         <Route path="/iiser" element={<IiserSearchPage />} />
         <Route path="/bits" element={<BitsSearchPage />} />
         <Route path="/medical" element={<MedicalSearchPage />} />
+        <Route path="/toppers" element={<ToppersChoicesPage />} />
         <Route path="/imports/new" element={<ImportNewPage />} />
         <Route path="/history" element={<SearchHistoryPage />} />
         <Route path="/settings" element={<SettingsPage />} />
