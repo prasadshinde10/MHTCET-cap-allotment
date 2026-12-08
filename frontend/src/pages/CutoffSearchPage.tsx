@@ -1337,9 +1337,6 @@ export const CutoffSearchPage: React.FC = () => {
           <div>
             <div className="flex items-center gap-2">
               <h1 className="text-xl font-bold text-gray-900 tracking-tight">Cutoff Search & Counselling</h1>
-              <Badge variant="info" className="uppercase text-[10px] tracking-wider font-semibold">
-                Dual Panel Portal
-              </Badge>
             </div>
             <p className="text-sm text-gray-500 mt-1">
               Select student preferences below to evaluate cutoff percentiles and merit ranks across CAP Rounds 1–4.
@@ -1381,9 +1378,6 @@ export const CutoffSearchPage: React.FC = () => {
             >
               <Building2 className="w-4 h-4 text-primary-300" />
               <span>MHT-CET (Maharashtra State)</span>
-              <span className="ml-1 text-[10px] bg-slate-800 text-primary-300 px-2 py-0.5 rounded-full border border-slate-700">
-                104,649 Records
-              </span>
             </button>
 
             <button
@@ -1418,9 +1412,6 @@ export const CutoffSearchPage: React.FC = () => {
             >
               <Award className="w-4 h-4 text-amber-400" />
               <span>JoSAA (IIT / NIT / IIIT)</span>
-              <span className="ml-1 text-[10px] bg-slate-800 text-amber-300 px-2 py-0.5 rounded-full border border-slate-700">
-                Standalone DB
-              </span>
             </Link>
 
             <Link

@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
-import { LogOut, Database, UserCheck, Sparkles } from 'lucide-react';
+import { LogOut, UserCheck, Sparkles } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { checkForUpdates } from '../api/settings';
 import { UpdateModal } from '../components/UpdateModal';
@@ -65,14 +65,6 @@ export const Topbar: React.FC = () => {
               <span>Update {updateData.latest_version} Available</span>
             </button>
           )}
-
-          {/* Database Status */}
-          <div className="hidden md:flex items-center text-xs font-medium text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-200">
-            <Database className="w-3.5 h-3.5 mr-1.5 text-emerald-600" />
-            <span>Cutoffs DB Online</span>
-          </div>
-
-          <div className="h-5 w-px bg-gray-200 hidden md:block" />
 
           {/* User & Logout */}
           <div className="flex items-center gap-3">

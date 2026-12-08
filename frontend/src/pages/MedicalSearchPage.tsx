@@ -719,7 +719,7 @@ export const MedicalSearchPage: React.FC = () => {
         </div>
 
         {/* Database Stats Counters */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mt-6 pt-6 border-t border-white/15">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-6 pt-6 border-t border-white/15">
           <div className="bg-white/10 backdrop-blur rounded-xl p-3.5 border border-white/15">
             <div className="text-xs font-medium text-emerald-100 flex items-center gap-1.5">
               <Building2 className="w-3.5 h-3.5" />
@@ -729,46 +729,20 @@ export const MedicalSearchPage: React.FC = () => {
               {isStatsLoading ? '...' : formatNumber(dbStats?.college_count || 0)}
             </div>
             <div className="text-[11px] text-emerald-200 mt-0.5">
-              Nationwide & Maharashtra
-            </div>
-          </div>
-
-          <div className="bg-white/10 backdrop-blur rounded-xl p-3.5 border border-white/15">
-            <div className="text-xs font-medium text-emerald-100 flex items-center gap-1.5">
-              <Globe className="w-3.5 h-3.5" />
-              MCC Central (AIQ)
-            </div>
-            <div className="text-xl font-bold text-white mt-1">
-              {isStatsLoading ? '...' : formatNumber(dbStats?.mcc_cutoff_count || 18335)}
-            </div>
-            <div className="text-[11px] text-emerald-200 mt-0.5">
-              Cutoffs Across 35 States
-            </div>
-          </div>
-
-          <div className="bg-white/10 backdrop-blur rounded-xl p-3.5 border border-white/15">
-            <div className="text-xs font-medium text-emerald-100 flex items-center gap-1.5">
-              <MapPin className="w-3.5 h-3.5" />
-              State CET Cell
-            </div>
-            <div className="text-xl font-bold text-white mt-1">
-              {isStatsLoading ? '...' : formatNumber(dbStats?.state_cutoff_count || 15278)}
-            </div>
-            <div className="text-[11px] text-emerald-200 mt-0.5">
-              Maharashtra 85% Cutoffs
+              Nationwide &amp; Maharashtra
             </div>
           </div>
 
           <div className="bg-white/10 backdrop-blur rounded-xl p-3.5 border border-white/15">
             <div className="text-xs font-medium text-emerald-100 flex items-center gap-1.5">
               <BookOpen className="w-3.5 h-3.5" />
-              Courses & Years
+              Courses &amp; Years
             </div>
             <div className="text-xl font-bold text-white mt-1">
               {isStatsLoading ? '...' : `${dbStats?.course_count || 8} Courses`}
             </div>
             <div className="text-[11px] text-emerald-200 mt-0.5">
-              MBBS, BDS, AYUSH, PT & Nursing
+              MBBS, BDS, AYUSH, PT &amp; Nursing
             </div>
           </div>
         </div>
@@ -1225,8 +1199,6 @@ export const MedicalSearchPage: React.FC = () => {
                 All India Quota (15%), AIIMS, JIPMER, Deemed Universities & Central Institutes across 35 States
               </p>
               <div className="flex items-center gap-2 mt-2 text-[11px] font-medium text-emerald-700">
-                <span>{dbStats?.mcc_cutoff_count ? formatNumber(dbStats.mcc_cutoff_count) : '18,335'} Cutoffs</span>
-                <span>•</span>
                 <span>791 Colleges</span>
                 <span>•</span>
                 <span>MBBS, BDS, B.Sc. Nursing</span>
@@ -1266,8 +1238,6 @@ export const MedicalSearchPage: React.FC = () => {
                 Maharashtra Government & Private Medical, Dental, Ayurvedic, Homeopathic & Allied Health Colleges
               </p>
               <div className="flex items-center gap-2 mt-2 text-[11px] font-medium text-teal-700">
-                <span>{dbStats?.state_cutoff_count ? formatNumber(dbStats.state_cutoff_count) : '15,278'} Cutoffs</span>
-                <span>•</span>
                 <span>439 Colleges</span>
                 <span>•</span>
                 <span>MBBS, BDS, BAMS, BHMS, BPTH...</span>

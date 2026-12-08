@@ -386,14 +386,7 @@ export const IiserSearchPage: React.FC = () => {
       </div>
 
       {/* Summary Stats Cards */}
-      <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-        <div className="rounded-xl border border-slate-200/80 bg-white p-3.5 shadow-sm">
-          <div className="text-xs font-medium text-slate-500">Total Cutoffs</div>
-          <div className="mt-1 text-xl font-bold text-slate-900">
-            {stats ? formatNumber(stats.total_cutoffs) : '—'}
-          </div>
-          <div className="text-[11px] text-slate-400 mt-0.5">Scraped data points</div>
-        </div>
+      <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-2 lg:grid-cols-4">
 
         <div className="rounded-xl border border-slate-200/80 bg-white p-3.5 shadow-sm">
           <div className="text-xs font-medium text-slate-500">IISER Campuses</div>

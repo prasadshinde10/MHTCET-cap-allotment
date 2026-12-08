@@ -528,9 +528,6 @@ export const JosaaSearchPage: React.FC = () => {
               <h1 className="text-xl md:text-2xl font-bold tracking-tight text-white">
                 JoSAA Admissions Cutoff Explorer
               </h1>
-              <span className="px-2 py-0.5 text-xs font-semibold rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
-                Standalone JoSAA DB
-              </span>
             </div>
             <p className="text-xs md:text-sm text-slate-300 max-w-2xl pl-1">
               Search official JoSAA opening and closing ranks for IITs, NITs, IIITs, and Other-GFTIs. Filter by CAP Round, Institute Type, Program, Category, and Rank.
@@ -538,14 +535,6 @@ export const JosaaSearchPage: React.FC = () => {
           </div>
 
           <div className="flex items-center gap-3 flex-wrap">
-            <div className="bg-slate-800/80 border border-slate-700 rounded-lg px-3 py-2 text-right">
-              <div className="text-[11px] text-slate-400 font-medium">Database Status</div>
-              <div className="text-xs font-semibold text-emerald-400 flex items-center gap-1.5 justify-end">
-                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-                {filterOptions?.institutes?.length || 0} Institutes • {filterOptions?.rounds?.length || 0} Rounds
-              </div>
-            </div>
-
             {/* Live Scraper Progress Pill */}
             {scraperStatus?.is_running && (
               <button
@@ -910,10 +899,10 @@ export const JosaaSearchPage: React.FC = () => {
 
           <div className="text-right px-2 hidden lg:block">
             <span className="text-xs font-bold text-slate-200">
-              🎓 National Institutes Cutoff Database
+              🎓 National Institutes (IIT / NIT / IIIT / GFTI)
             </span>
             <p className="text-[11px] text-slate-400 mt-0.5">
-              Opening & Closing ranks for Joint Seat Allocation Authority
+              Opening &amp; Closing ranks for Joint Seat Allocation Authority
             </p>
           </div>
         </div>

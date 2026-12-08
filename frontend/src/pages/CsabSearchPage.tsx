@@ -504,46 +504,6 @@ export const CsabSearchPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Database Status Banner */}
-      <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 shadow-sm text-slate-300">
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div className={`w-3 h-3 rounded-full ${dbStats && dbStats.total_cutoffs > 0 ? 'bg-emerald-500 animate-pulse' : 'bg-amber-500'}`} />
-            <div>
-              <div className="text-xs font-bold text-white flex items-center gap-2">
-                <span>CSAB Standalone SQLite Database (csab.db)</span>
-                <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-teal-300 border border-slate-700">
-                  {dbStats && dbStats.total_cutoffs > 0 ? 'Live Connected' : 'Ready to Scrape'}
-                </span>
-              </div>
-              <p className="text-[11px] text-slate-400 mt-0.5">
-                {dbStats && dbStats.total_cutoffs > 0 ? (
-                  <>
-                    <strong className="text-slate-200">{dbStats.total_cutoffs.toLocaleString()}</strong> cutoffs recorded across{' '}
-                    <strong className="text-slate-200">{dbStats.total_institutes}</strong> institutes and{' '}
-                    <strong className="text-slate-200">{dbStats.total_programs}</strong> programs (Special Rounds 1 & 2).
-                  </>
-                ) : (
-                  'No CSAB cutoffs loaded yet. Click "Web Scrape CSAB" to extract Special Round 1 and Round 2 data directly from admissions.nic.in.'
-                )}
-              </p>
-            </div>
-          </div>
-
-          {(!dbStats || dbStats.total_cutoffs === 0) && (
-            <Button
-              size="sm"
-              onClick={() => scraperMutation.mutate()}
-              disabled={scraperMutation.isPending || scraperStatus?.is_running}
-              className="text-xs font-bold bg-teal-600 hover:bg-teal-700 text-white shadow-sm flex-shrink-0"
-            >
-              <Globe className="w-3.5 h-3.5 mr-1.5" />
-              Start Web Scraper
-            </Button>
-          )}
-        </div>
-      </div>
-
       {/* Multi-Panel Switcher Navigation */}
       <div className="bg-slate-900 border border-slate-800 rounded-xl p-3 shadow-md">
         <div className="flex flex-col md:flex-row items-center justify-between gap-3">
