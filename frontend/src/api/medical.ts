@@ -4,6 +4,7 @@ export interface MedicalCollegeItem {
   id: number;
   college_code: string;
   college_name: string;
+  college_full_name?: string | null;
   college_type?: string | null;
   city?: string | null;
   state?: string | null;
@@ -51,6 +52,7 @@ export interface MedicalCutoffItem {
   college_id: number;
   college_code: string;
   college_name: string;
+  college_full_name?: string | null;
   college_type?: string | null;
   city?: string | null;
   state?: string | null;

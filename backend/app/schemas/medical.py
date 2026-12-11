@@ -6,6 +6,7 @@ class MedicalCollegeItem(BaseModel):
     id: int
     college_code: str
     college_name: str
+    college_full_name: Optional[str] = None
     college_type: Optional[str] = "Government/Aided"
     city: Optional[str] = None
     state: Optional[str] = "Maharashtra"
@@ -53,6 +54,7 @@ class MedicalCutoffItem(BaseModel):
     college_id: int
     college_code: str
     college_name: str
+    college_full_name: Optional[str] = None
     college_type: Optional[str] = "Government/Aided"
     city: Optional[str] = None
     state: Optional[str] = "Maharashtra"

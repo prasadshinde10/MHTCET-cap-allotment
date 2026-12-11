@@ -910,17 +910,27 @@ def save_medical_records(records: List[Dict[str, Any]], counselling_type: str, p
     try:
         cur = conn_sqlite.cursor()
         
+        from app.medical_db import load_maharashtra_college_lookup
+        college_lookup = load_maharashtra_college_lookup() if target_counselling == "state" else {}
+
         # Colleges
         for r in records:
+            lookup_entry = college_lookup.get(str(r["college_code"]).strip(), {})
+            full_name = r.get("college_full_name") or lookup_entry.get("full_name")
+            city_val = r.get("city") or lookup_entry.get("city")
             cur.execute("""
-                INSERT INTO medical_colleges (college_code, college_name, college_type, city, state)
-                VALUES (?, ?, ?, ?, ?)
-                ON CONFLICT (college_code) DO UPDATE SET college_name = excluded.college_name;
+                INSERT INTO medical_colleges (college_code, college_name, college_full_name, college_type, city, state)
+                VALUES (?, ?, ?, ?, ?, ?)
+                ON CONFLICT (college_code) DO UPDATE SET
+                    college_name = excluded.college_name,
+                    college_full_name = COALESCE(excluded.college_full_name, medical_colleges.college_full_name),
+                    city = COALESCE(excluded.city, medical_colleges.city);
             """, (
                 r["college_code"],
                 r["college_name"],
+                full_name,
                 r.get("college_type", "Government/Aided"),
-                r.get("city"),
+                city_val,
                 r.get("state", "Maharashtra")
             ))
 

@@ -337,8 +337,8 @@ export const MedicalSearchPage: React.FC = () => {
     if (!filterOptions?.colleges) return [];
     return filterOptions.colleges.map((c) => ({
       value: c.college_name,
-      label: `${c.college_code} - ${c.college_name}`,
-      sublabel: `${c.college_type || 'College'} • ${c.city ? `${c.city}, ` : ''}${c.state || 'India'}`,
+      label: `${c.college_code} - ${c.college_full_name || c.college_name}`,
+      sublabel: `${c.college_full_name && c.college_full_name !== c.college_name ? `${c.college_name} • ` : ''}${c.college_type || 'College'} • ${c.city ? `${c.city}, ` : ''}${c.state || 'India'}`,
     }));
   }, [filterOptions]);
 
@@ -2137,10 +2137,10 @@ export const MedicalSearchPage: React.FC = () => {
                       {item.course_code}
                     </span>
                     <h4 className="text-sm font-bold text-slate-900 line-clamp-2 mt-1">
-                      {item.college_name}
+                      {item.college_full_name || item.college_name}
                     </h4>
                     <p className="text-xs text-slate-500">
-                      Code: {item.college_code} • {item.college_type}
+                      Code: {item.college_code}{item.college_full_name && item.college_full_name !== item.college_name ? ` (${item.college_name})` : ''} • {item.college_type}
                     </p>
                   </div>
 
@@ -2236,9 +2236,14 @@ export const MedicalSearchPage: React.FC = () => {
                               </span>
                               <div>
                                 <div className="font-semibold text-slate-900 group-hover:text-emerald-700 transition-colors">
-                                  {row.college_name}
+                                  {row.college_full_name || row.college_name}
                                 </div>
-                                <div className="text-[11px] text-slate-500 mt-0.5 flex items-center gap-2">
+                                <div className="text-[11px] text-slate-500 mt-0.5 flex items-center flex-wrap gap-2">
+                                  {row.college_full_name && row.college_full_name !== row.college_name && (
+                                    <span className="px-1.5 py-0.2 rounded text-[10px] bg-slate-100 text-slate-700 font-medium">
+                                      {row.college_name}
+                                    </span>
+                                  )}
                                   <span className={`px-1.5 py-0.2 rounded text-[10px] ${
                                     row.college_type === 'Government/Aided' || row.college_type === 'AIIMS' || row.college_type === 'Central University'
                                       ? 'bg-emerald-50 text-emerald-700 border border-emerald-200 font-medium' 
@@ -2435,11 +2440,15 @@ export const MedicalSearchPage: React.FC = () => {
                           </span>
                         </div>
                         <h4 className="text-sm font-bold text-slate-900 line-clamp-2 mt-1">
-                          {row.college_name}
+                          {row.college_full_name || row.college_name}
                         </h4>
-                        {(row.city || row.state || row.college_type) && (
+                        {(row.city || row.state || row.college_type || (row.college_full_name && row.college_full_name !== row.college_name)) && (
                           <p className="text-[11px] text-slate-500 mt-0.5">
-                            {[row.college_type, [row.city, row.state].filter(Boolean).join(', ')].filter(Boolean).join(' • ')}
+                            {[
+                              row.college_full_name && row.college_full_name !== row.college_name ? row.college_name : null,
+                              row.college_type,
+                              [row.city, row.state].filter(Boolean).join(', ')
+                            ].filter(Boolean).join(' • ')}
                           </p>
                         )}
                       </div>

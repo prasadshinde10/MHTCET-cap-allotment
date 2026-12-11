@@ -10,6 +10,7 @@ BASE_DIR = os.path.abspath(SPECPATH)
 
 datas = [
     (os.path.join(BASE_DIR, 'frontend', 'dist'), os.path.join('frontend', 'dist')),
+    (os.path.join(BASE_DIR, 'backend', 'app', 'data'), os.path.join('backend', 'app', 'data')),
     (os.path.join(BASE_DIR, '.env.example'), '.'),
 ]
 

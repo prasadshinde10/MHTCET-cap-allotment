@@ -55,6 +55,53 @@ def get_medical_connection(counselling_type: Optional[str] = None) -> sqlite3.Co
     return conn
 
 
+_COLLEGE_LOOKUP_CACHE: Optional[Dict[str, Dict[str, Any]]] = None
+
+
+def load_maharashtra_college_lookup() -> Dict[str, Dict[str, Any]]:
+    """Loads the college_code -> {full_name, city} mapping for State medical colleges."""
+    global _COLLEGE_LOOKUP_CACHE
+    if _COLLEGE_LOOKUP_CACHE is not None:
+        return _COLLEGE_LOOKUP_CACHE
+    import json
+    lookup_path = Path(__file__).resolve().parent / "data" / "maharashtra_medical_colleges.json"
+    if lookup_path.exists():
+        try:
+            with open(lookup_path, "r", encoding="utf-8") as f:
+                _COLLEGE_LOOKUP_CACHE = json.load(f)
+                return _COLLEGE_LOOKUP_CACHE
+        except Exception as err:
+            logger.warning(f"Failed to load maharashtra_medical_colleges.json: {err}")
+    _COLLEGE_LOOKUP_CACHE = {}
+    return _COLLEGE_LOOKUP_CACHE
+
+
+def _enrich_state_colleges_sqlite(cur: sqlite3.Cursor):
+    """Backfills college_full_name and missing city from the official lookup."""
+    lookup = load_maharashtra_college_lookup()
+    if not lookup:
+        return
+    cur.execute("SELECT id, college_code, college_full_name, city FROM medical_colleges")
+    rows = cur.fetchall()
+    updates = []
+    for row in rows:
+        code = str(row[1] or "").strip()
+        entry = lookup.get(code)
+        if not entry:
+            continue
+        cur_full = row[2]
+        cur_city = row[3]
+        new_full = cur_full or entry.get("full_name")
+        new_city = cur_city or entry.get("city")
+        if new_full != cur_full or new_city != cur_city:
+            updates.append((new_full, new_city, row[0]))
+    if updates:
+        cur.executemany(
+            "UPDATE medical_colleges SET college_full_name = ?, city = ? WHERE id = ?",
+            updates,
+        )
+
+
 def _init_single_sqlite_db(conn: sqlite3.Connection):
     try:
         cur = conn.cursor()
@@ -63,6 +110,7 @@ def _init_single_sqlite_db(conn: sqlite3.Connection):
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 college_code TEXT NOT NULL UNIQUE,
                 college_name TEXT NOT NULL,
+                college_full_name TEXT,
                 college_type TEXT DEFAULT 'Government/Aided',
                 city TEXT,
                 state TEXT DEFAULT 'Maharashtra',
@@ -146,6 +194,16 @@ def _init_single_sqlite_db(conn: sqlite3.Connection):
                 cur.execute("UPDATE medical_cutoffs SET counselling_type = 'state' WHERE counselling_type IS NULL OR (counselling_type != 'central' AND exam_name NOT LIKE '%MCC%');")
         except Exception as mig_err:
             logger.warning(f"Error checking counselling_type column: {mig_err}")
+
+        # Migration: Ensure college_full_name column exists & backfill from official lookup
+        try:
+            cur.execute("PRAGMA table_info(medical_colleges);")
+            mcol_cols = [row[1] for row in cur.fetchall()]
+            if "college_full_name" not in mcol_cols:
+                cur.execute("ALTER TABLE medical_colleges ADD COLUMN college_full_name TEXT;")
+            _enrich_state_colleges_sqlite(cur)
+        except Exception as col_mig_err:
+            logger.warning(f"Error checking/enriching college_full_name column: {col_mig_err}")
 
         # Migration: Normalize NRI, Foreign, and Minority quota categories that were misclassified as OPEN
         try:
@@ -538,12 +596,13 @@ def fetch_medical_filter_options(counselling_type: Optional[str] = None) -> Dict
                     "id": r[0],
                     "college_code": r[1],
                     "college_name": r[2],
-                    "college_type": r[3],
-                    "city": r[4],
-                    "state": r[5],
+                    "college_full_name": r[3],
+                    "college_type": r[4],
+                    "city": r[5],
+                    "state": r[6],
                 }
                 for r in conn.execute(text(f"""
-                    SELECT DISTINCT col.id, col.college_code, col.college_name, col.college_type, col.city, col.state
+                    SELECT DISTINCT col.id, col.college_code, col.college_name, col.college_full_name, col.college_type, col.city, col.state
                     FROM medical_colleges col
                     JOIN medical_cutoffs c ON c.college_id = col.id
                     WHERE {where_cond}
@@ -641,7 +700,7 @@ def fetch_medical_filter_options(counselling_type: Optional[str] = None) -> Dict
         rounds = [r["round"] for r in cur.fetchall() if r["round"]]
 
         cur.execute(f"""
-            SELECT DISTINCT col.id, col.college_code, col.college_name, col.college_type, col.city, col.state 
+            SELECT DISTINCT col.id, col.college_code, col.college_name, col.college_full_name, col.college_type, col.city, col.state 
             FROM medical_colleges col
             JOIN medical_cutoffs c ON c.college_id = col.id
             WHERE {where_cond}
@@ -652,6 +711,7 @@ def fetch_medical_filter_options(counselling_type: Optional[str] = None) -> Dict
                 "id": r["id"],
                 "college_code": r["college_code"],
                 "college_name": r["college_name"],
+                "college_full_name": r["college_full_name"],
                 "college_type": r["college_type"],
                 "city": r["city"],
                 "state": r["state"],
@@ -884,11 +944,12 @@ def query_medical_cutoffs(
             c_names = [college_name.strip()] if college_name.strip() else []
         if c_names:
             if is_pg:
-                where_clauses.append("(col.college_name = ANY(:col_name_list) OR col.college_code = ANY(:col_name_list))")
+                where_clauses.append("(col.college_name = ANY(:col_name_list) OR col.college_full_name = ANY(:col_name_list) OR col.college_code = ANY(:col_name_list))")
                 params["col_name_list"] = c_names
             else:
                 placeholders = ",".join(["?"] * len(c_names))
-                where_clauses.append(f"(col.college_name IN ({placeholders}) OR col.college_code IN ({placeholders}))")
+                where_clauses.append(f"(col.college_name IN ({placeholders}) OR col.college_full_name IN ({placeholders}) OR col.college_code IN ({placeholders}))")
+                sqlite_params.extend(c_names)
                 sqlite_params.extend(c_names)
                 sqlite_params.extend(c_names)
 
@@ -1288,7 +1349,7 @@ def query_medical_cutoffs(
                     c.id, c.academic_year, c.round, c.quota_category, c.base_category,
                     c.opening_rank, c.closing_rank, c.opening_score, c.closing_score,
                     c.allotted_seats, c.exam_name,
-                    col.id AS college_id, col.college_code, col.college_name, col.college_type, col.city, col.state,
+                    col.id AS college_id, col.college_code, col.college_name, col.college_full_name, col.college_type, col.city, col.state,
                     crs.id AS course_id, crs.course_code, crs.course_name, crs.degree_type
                 FROM medical_cutoffs c
                 JOIN medical_colleges col ON c.college_id = col.id
@@ -1319,7 +1380,7 @@ def query_medical_cutoffs(
                     c.id, c.academic_year, c.round, c.quota_category, c.base_category,
                     c.opening_rank, c.closing_rank, c.opening_score, c.closing_score,
                     c.allotted_seats, c.exam_name,
-                    col.id AS college_id, col.college_code, col.college_name, col.college_type, col.city, col.state,
+                    col.id AS college_id, col.college_code, col.college_name, col.college_full_name, col.college_type, col.city, col.state,
                     crs.id AS course_id, crs.course_code, crs.course_name, crs.degree_type
                 FROM medical_cutoffs c
                 JOIN medical_colleges col ON c.college_id = col.id
@@ -1377,6 +1438,7 @@ def query_medical_cutoffs(
             "college_id": r["college_id"],
             "college_code": r["college_code"],
             "college_name": r["college_name"],
+            "college_full_name": r["college_full_name"],
             "college_type": r["college_type"],
             "city": r["city"],
             "state": r["state"],
