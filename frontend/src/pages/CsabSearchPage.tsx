@@ -40,6 +40,7 @@ import Button from '../components/ui/Button';
 import FilterChips, { ActiveFilter } from '../components/ui/FilterChips';
 import Badge from '../components/ui/Badge';
 import Spinner from '../components/ui/Spinner';
+import SectionSummaryCards from '../components/SectionSummaryCards';
 import toast from 'react-hot-toast';
 
 export const CsabSearchPage: React.FC = () => {
@@ -503,6 +504,23 @@ export const CsabSearchPage: React.FC = () => {
           </div>
         </div>
       </div>
+
+      <SectionSummaryCards
+        institutesCount={
+          filterOptions?.institutes
+            ? new Set(filterOptions.institutes.map((i) => i.institute_name.trim())).size
+            : undefined
+        }
+        coursesCount={
+          filterOptions?.programs
+            ? new Set(filterOptions.programs.map((p) => p.program_name.trim())).size
+            : undefined
+        }
+        institutesSubtitle="NITs, IIITs, IIEST, SPAs & GFTIs"
+        coursesSubtitle="Unique Special Round Programs"
+        accentColor="teal"
+        isLoading={isFiltersLoading}
+      />
 
       {/* Multi-Panel Switcher Navigation */}
       <div className="bg-slate-900 border border-slate-800 rounded-xl p-3 shadow-md">

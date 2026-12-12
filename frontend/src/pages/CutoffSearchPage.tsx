@@ -13,6 +13,7 @@ import Select from '../components/ui/Select';
 import Button from '../components/ui/Button';
 import FilterChips, { ActiveFilter } from '../components/ui/FilterChips';
 import Badge from '../components/ui/Badge';
+import SectionSummaryCards from '../components/SectionSummaryCards';
 import Spinner from '../components/ui/Spinner';
 import { saveSearchHistory, SearchHistoryFilters } from '../utils/searchHistory';
 import toast from 'react-hot-toast';
@@ -1355,6 +1356,23 @@ export const CutoffSearchPage: React.FC = () => {
           </div>
         </div>
       </div>
+
+      <SectionSummaryCards
+        institutesCount={
+          filterOptions?.colleges
+            ? new Set(filterOptions.colleges.map((c) => c.college_code || c.college_name)).size
+            : undefined
+        }
+        coursesCount={
+          filterOptions?.courses
+            ? new Set(filterOptions.courses.map((c) => c.course_name.trim())).size
+            : undefined
+        }
+        institutesSubtitle="Across CAP Rounds 1–4"
+        coursesSubtitle="Unique Engineering Branches"
+        accentColor="blue"
+        isLoading={isFilterOptionsLoading}
+      />
 
       {/* Dual Panel Switcher Banner */}
       <div className="bg-slate-900 border border-slate-800 rounded-xl p-3 shadow-md">

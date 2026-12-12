@@ -20,6 +20,7 @@ import Button from '../components/ui/Button';
 import FilterChips, { ActiveFilter } from '../components/ui/FilterChips';
 import Badge from '../components/ui/Badge';
 import Spinner from '../components/ui/Spinner';
+import SectionSummaryCards from '../components/SectionSummaryCards';
 import toast from 'react-hot-toast';
 import { useQueryClient, useMutation } from '@tanstack/react-query';
 import { 
@@ -832,6 +833,23 @@ export const JosaaSearchPage: React.FC = () => {
           </div>
         </div>
       )}
+
+      <SectionSummaryCards
+        institutesCount={
+          filterOptions?.institutes
+            ? new Set(filterOptions.institutes.map((i) => i.institute_name.trim())).size
+            : undefined
+        }
+        coursesCount={
+          filterOptions?.programs
+            ? new Set(filterOptions.programs.map((p) => p.program_name.trim())).size
+            : undefined
+        }
+        institutesSubtitle="IITs, NITs, IIITs & GFTIs"
+        coursesSubtitle="Unique Academic Programs"
+        accentColor="indigo"
+        isLoading={isOptionsLoading}
+      />
 
       {/* Empty Database Callout Banner */}
       {!scraperStatus?.is_running && (!filterOptions?.institutes || filterOptions.institutes.length === 0) && (

@@ -723,23 +723,37 @@ export const MedicalSearchPage: React.FC = () => {
           <div className="bg-white/10 backdrop-blur rounded-xl p-3.5 border border-white/15">
             <div className="text-xs font-medium text-emerald-100 flex items-center gap-1.5">
               <Building2 className="w-3.5 h-3.5" />
-              Total Colleges
+              Participating Institutes
             </div>
             <div className="text-xl font-bold text-white mt-1">
-              {isStatsLoading ? '...' : formatNumber(dbStats?.college_count || 0)}
+              {isOptionsLoading && isStatsLoading
+                ? '...'
+                : formatNumber(
+                    filterOptions?.colleges
+                      ? new Set(filterOptions.colleges.map((c) => c.college_code || c.college_name)).size
+                      : (dbStats?.college_count ?? 0)
+                  )}
             </div>
             <div className="text-[11px] text-emerald-200 mt-0.5">
-              Nationwide &amp; Maharashtra
+              {counsellingParam === 'central'
+                ? 'AIIMS, JIPMER, Central, Deemed & AIQ'
+                : 'Maharashtra State CET Cell Colleges'}
             </div>
           </div>
 
           <div className="bg-white/10 backdrop-blur rounded-xl p-3.5 border border-white/15">
             <div className="text-xs font-medium text-emerald-100 flex items-center gap-1.5">
               <BookOpen className="w-3.5 h-3.5" />
-              Courses &amp; Years
+              Number of Courses
             </div>
             <div className="text-xl font-bold text-white mt-1">
-              {isStatsLoading ? '...' : `${dbStats?.course_count || 8} Courses`}
+              {isOptionsLoading && isStatsLoading
+                ? '...'
+                : formatNumber(
+                    filterOptions?.courses
+                      ? new Set(filterOptions.courses.map((c) => c.course_code || c.course_name)).size
+                      : (dbStats?.course_count ?? 0)
+                  )}
             </div>
             <div className="text-[11px] text-emerald-200 mt-0.5">
               MBBS, BDS, AYUSH, PT &amp; Nursing
