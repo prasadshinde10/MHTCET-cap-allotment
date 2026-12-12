@@ -171,7 +171,7 @@ def normalize_mcc_college(raw_inst: str):
         ctype = "Government/Aided"
         
     slug = re.sub(r'[^A-Z0-9]', '_', clean_name.upper())
-    slug = re.sub(r'_+', '_', slug).strip('_')[:30]
+    slug = re.sub(r'_+', '_', slug).strip('_')
     college_code = f"MCC_{slug}"
     
     return clean_name, college_code, found_city, found_state, ctype

@@ -132,7 +132,7 @@ def test_medical_normalized_state_filters():
     def_all_resp = client.get("/api/medical/cutoffs?counselling_type=state&defence_quota=all_def")
     assert def_all_resp.status_code == 200
     def_all_data = def_all_resp.json()
-    assert def_all_data["total"] == 636
+    assert def_all_data["total"] == 617
 
     # 4. Illogical combination (Defence + Caste) returns 0 results
     ill_resp = client.get("/api/medical/cutoffs?counselling_type=state&defence_quota=def1&category=OBC")
@@ -210,4 +210,74 @@ def test_medical_normalized_central_filters():
     obc_pwd_data = obc_pwd.json()
     assert obc_pwd_data["total"] > 0
     assert all(item["quota_category"] == "All India Quota (AIQ) - OBC PwD" for item in obc_pwd_data["items"])
+
+
+def test_medical_database_integrity():
+    """Ensures neither state nor central medical DB contains test entries or invalid ranks/scores."""
+    from app.medical_db import load_maharashtra_college_lookup
+
+    lookup = load_maharashtra_college_lookup()
+    assert not any(k.upper().startswith("TEST") for k in lookup.keys())
+
+    for ctype in ("state", "central"):
+        conn = get_medical_connection(ctype)
+        try:
+            cur = conn.cursor()
+            test_cols = cur.execute(
+                "SELECT COUNT(*) FROM medical_colleges WHERE UPPER(college_code) LIKE 'TEST%' OR LOWER(college_name) LIKE '%test medical%'"
+            ).fetchone()[0]
+            assert test_cols == 0, f"Found test colleges in {ctype} DB"
+
+            bad_ranks = cur.execute(
+                """
+                SELECT COUNT(*) FROM medical_cutoffs
+                WHERE opening_rank <= 0 OR closing_rank <= 0
+                   OR (opening_rank IS NOT NULL AND closing_rank IS NOT NULL AND opening_rank > closing_rank)
+                   OR opening_rank > 2500000 OR closing_rank > 2500000
+                """
+            ).fetchone()[0]
+            assert bad_ranks == 0, f"Found {bad_ranks} invalid rank rows in {ctype} DB"
+
+            bad_scores = cur.execute(
+                """
+                SELECT COUNT(*) FROM medical_cutoffs
+                WHERE opening_score <= 0 OR opening_score > 720
+                   OR closing_score <= 0 OR closing_score > 720
+                   OR (opening_score IS NOT NULL AND closing_score IS NOT NULL AND opening_score < closing_score)
+                """
+            ).fetchone()[0]
+            assert bad_scores == 0, f"Found {bad_scores} invalid score rows in {ctype} DB"
+
+            if ctype == "state":
+                bad_a = cur.execute("SELECT COUNT(*) FROM medical_cutoffs WHERE quota_category = 'A'").fetchone()[0]
+                assert bad_a == 0, "Found truncated 'A' quota_category in state DB"
+        finally:
+            conn.close()
+
+
+def test_validate_medical_record():
+    from app.services.medical_import_service import validate_medical_record
+
+    assert validate_medical_record({
+        "college_code": "1101", "college_name": "GMC Mumbai",
+        "opening_rank": 100, "closing_rank": 500,
+        "opening_score": 680, "closing_score": 650, "allotted_seats": 10,
+    }) is True
+    assert validate_medical_record({
+        "college_code": "TEST999", "college_name": "Test Medical College",
+        "opening_rank": 100, "closing_rank": 500,
+    }) is False
+    assert validate_medical_record({
+        "college_code": "1101", "college_name": "GMC Mumbai",
+        "opening_rank": 900, "closing_rank": 500,
+    }) is False
+    assert validate_medical_record({
+        "college_code": "1101", "college_name": "GMC Mumbai",
+        "opening_rank": 100, "closing_rank": 5000000,
+    }) is False
+    assert validate_medical_record({
+        "college_code": "1101", "college_name": "GMC Mumbai",
+        "opening_score": 600, "closing_score": 750,
+    }) is False
+
 

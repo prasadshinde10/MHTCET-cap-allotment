@@ -260,7 +260,7 @@ def normalize_mcc_college(raw_inst: str) -> Tuple[str, str, Optional[str], str, 
         ctype = "Government/Aided"
 
     slug = re.sub(r'[^A-Z0-9]', '_', clean_name.upper())
-    slug = re.sub(r'_+', '_', slug).strip('_')[:30]
+    slug = re.sub(r'_+', '_', slug).strip('_')
     college_code = f"MCC_{slug}"
 
     return clean_name, college_code, found_city, found_state, ctype
@@ -360,6 +360,12 @@ def detect_medical_pdf(pdf_path: Path) -> Dict[str, str]:
 # ==============================================================================
 # PARSING ROUTINE 1: Maharashtra Summary Cutoff Matrix (Quotawise F/L Matrix)
 # ==============================================================================
+SUMMARY_CAT_NAMES = {
+    "SC", "ST", "VJ", "NT1", "NT2", "NT3", "OBC", "SEBC", "EWS", "OPEN",
+    "D1", "D2", "D3", "PH", "MKB", "NRI",
+}
+
+
 def parse_maha_summary_pdf(
     pdf_path: Path,
     academic_year: str,
@@ -368,31 +374,12 @@ def parse_maha_summary_pdf(
 ) -> List[Dict[str, Any]]:
     """
     Parses Maharashtra Summary Matrix PDF where each page displays columns SC F, SC L, etc.
-    Extracts opening/closing ranks from 'A :' line and marks from 'M :' line.
+    Uses PyMuPDF word bounding-box coordinates to avoid column digit bleeding/truncation.
     """
     with FITZ_LOCK:
         doc = fitz.open(str(pdf_path))
         total_pages = len(doc)
     records = []
-
-    cols_info = [
-        ('SC', 'F'), ('SC', 'L'),
-        ('ST', 'F'), ('ST', 'L'),
-        ('VJ', 'F'), ('VJ', 'L'),
-        ('NT1', 'F'), ('NT1', 'L'),
-        ('NT2', 'F'), ('NT2', 'L'),
-        ('NT3', 'F'), ('NT3', 'L'),
-        ('OBC', 'F'), ('OBC', 'L'),
-        ('SEBC', 'F'), ('SEBC', 'L'),
-        ('EWS', 'F'), ('EWS', 'L'),
-        ('OPEN', 'F'), ('OPEN', 'L'),
-        ('D1', 'L'),
-        ('D2', 'L'),
-        ('D3', 'L'),
-        ('PH', 'L'),
-        ('MKB', 'L'),
-        ('NRI', 'L'),
-    ]
 
     current_course = 'MBBS'
     current_college_type = 'Government/Aided'
@@ -401,16 +388,39 @@ def parse_maha_summary_pdf(
         for pno in range(total_pages):
             with FITZ_LOCK:
                 page = doc[pno]
-                text_content = page.get_text()
-            lines = text_content.split('\n')
+                rot = page.rotation
+                raw_words = page.get_text("words")
 
             if progress_callback:
                 progress_callback(pno + 1, total_pages, f"Parsing Summary Matrix page {pno + 1} of {total_pages}...", len(records))
 
-            # Detect Course & Type
-            for l in lines[:6]:
-                if 'Quotawise List' in l or 'quotawise' in l.lower():
-                    course_match = re.search(r'In\s+([A-Za-z\.]+)\s+(GOVERNMENT/AIDED|PRIVATE)', l, re.IGNORECASE)
+            # Map words to visual (vx, vy) where vx increases left->right and vy increases top->bottom
+            words = []
+            for w in raw_words:
+                x0, y0, x1, y1, txt = w[0], w[1], w[2], w[3], w[4]
+                if rot in (90, 270):
+                    vx = -(y0 + y1) / 2.0 if rot == 90 else (y0 + y1) / 2.0
+                    vy = (x0 + x1) / 2.0
+                else:
+                    vx = (x0 + x1) / 2.0
+                    vy = (y0 + y1) / 2.0
+                words.append((vx, vy, txt))
+
+            words.sort(key=lambda t: (t[1], t[0]))
+            vlines: List[List[Tuple[float, float, str]]] = []
+            for w in words:
+                if not vlines or abs(w[1] - vlines[-1][0][1]) > 2.5:
+                    vlines.append([w])
+                else:
+                    vlines[-1].append(w)
+            for vl in vlines:
+                vl.sort(key=lambda t: t[0])
+
+            # Detect Course & Type from top lines
+            for vl in vlines[:6]:
+                ltxt = " ".join(t[2] for t in vl)
+                if 'Quotawise List' in ltxt or 'quotawise' in ltxt.lower():
+                    course_match = re.search(r'In\s+([A-Za-z\.]+)\s+(GOVERNMENT/AIDED|PRIVATE)', ltxt, re.IGNORECASE)
                     if course_match:
                         raw_c = course_match.group(1).replace('.', '').upper()
                         current_course = raw_c
@@ -418,65 +428,75 @@ def parse_maha_summary_pdf(
                         current_college_type = 'Government/Aided' if 'GOV' in raw_t else 'Private'
                     break
 
-            # Find F/L line
+            # Find category header line and F/L line
+            cat_line = None
             fl_line = None
             fl_idx = -1
-            for idx, l in enumerate(lines[:10]):
-                if 'F' in l and 'L' in l and len(re.findall(r'[FL]', l)) >= 10:
-                    fl_line = l
+            for idx, vl in enumerate(vlines[:12]):
+                txts = [t[2] for t in vl]
+                if sum(1 for t in txts if t in SUMMARY_CAT_NAMES) >= 5:
+                    cat_line = vl
+                if txts and all(t in ("F", "L") for t in txts) and len(txts) >= 10:
+                    fl_line = vl
                     fl_idx = idx
                     break
 
-            if not fl_line:
+            if not fl_line or not cat_line:
                 continue
 
-            fl_matches = list(re.finditer(r'[FL]', fl_line))
-            centers = [m.start() for m in fl_matches]
-            boundaries = [31]
-            for i in range(len(centers) - 1):
-                boundaries.append((centers[i] + centers[i+1]) // 2)
-            boundaries.append(300)
+            cat_headers = [(t[0], t[2]) for t in cat_line if t[2] in SUMMARY_CAT_NAMES]
+            cols = []
+            for vx, _vy, fl_tok in fl_line:
+                best_cat = min(cat_headers, key=lambda ch: abs(ch[0] - vx))[1]
+                cols.append((vx, best_cat, fl_tok))
+            col_vxs = [c[0] for c in cols]
 
             course_meta = COURSE_MAP.get(current_course, (current_course, current_course, "Medical Sciences (UG)"))
 
             i = fl_idx + 1
-            while i < len(lines):
-                line = lines[i]
-                if 'A :' in line:
-                    a_line = line
-                    m_line = ''
-                    if i + 1 < len(lines) and 'M :' in lines[i+1]:
-                        m_line = lines[i+1]
+            while i < len(vlines):
+                vl = vlines[i]
+                colon_idx = None
+                for k in range(len(vl) - 1):
+                    if vl[k][2] == "A" and vl[k + 1][2] == ":":
+                        colon_idx = k
+                        break
 
-                    prefix = a_line[:a_line.find('A :')].strip()
+                if colon_idx is not None:
+                    prefix = " ".join(t[2] for t in vl[:colon_idx]).strip()
                     m_code = re.search(r'(?:^\d+\s+)?(\d{4,5})\s+(.+)$', prefix)
                     if m_code:
                         college_code = m_code.group(1).lstrip('0')
-                        college_name = m_code.group(2).strip()
-                    else:
-                        college_code = ""
-                        college_name = prefix
-
-                    if college_code:
-                        college_name = re.sub(r'\(.*?\)$', '', college_name).strip()
+                        college_name = re.sub(r'\(.*?\)$', '', m_code.group(2).strip()).strip()
                         city = infer_maharashtra_city(college_name)
 
-                        cat_records = {}
-                        for c_idx in range(min(len(cols_info), len(boundaries) - 1)):
-                            cat, fl = cols_info[c_idx]
-                            st = boundaries[c_idx]
-                            en = boundaries[c_idx+1]
-                            a_val = clean_int(a_line[st:en]) if st < len(a_line) else None
-                            m_val = clean_int(m_line[st:en]) if st < len(m_line) else None
+                        a_tokens = vl[colon_idx + 2:]
+                        m_tokens = []
+                        if i + 1 < len(vlines):
+                            nvl = vlines[i + 1]
+                            for k in range(len(nvl) - 1):
+                                if nvl[k][2] == "M" and nvl[k + 1][2] == ":":
+                                    m_tokens = nvl[k + 2:]
+                                    break
 
-                            if cat not in cat_records:
-                                cat_records[cat] = {'open_rank': None, 'close_rank': None, 'open_score': None, 'close_score': None}
-                            if fl == 'F':
-                                cat_records[cat]['open_rank'] = a_val
-                                cat_records[cat]['open_score'] = m_val
-                            elif fl == 'L':
-                                cat_records[cat]['close_rank'] = a_val
-                                cat_records[cat]['close_score'] = m_val
+                        cat_records: Dict[str, Dict[str, Optional[int]]] = {}
+
+                        def _assign_tokens(toks, is_marks: bool):
+                            for vx, _vy, tok in toks:
+                                val = clean_int(tok)
+                                if val is None:
+                                    continue
+                                best_idx = min(range(len(col_vxs)), key=lambda idx: abs(col_vxs[idx] - vx))
+                                _cx, cat, fl = cols[best_idx]
+                                if cat not in cat_records:
+                                    cat_records[cat] = {'open_rank': None, 'close_rank': None, 'open_score': None, 'close_score': None}
+                                if fl == 'F':
+                                    cat_records[cat]['open_score' if is_marks else 'open_rank'] = val
+                                else:
+                                    cat_records[cat]['close_score' if is_marks else 'close_rank'] = val
+
+                        _assign_tokens(a_tokens, is_marks=False)
+                        _assign_tokens(m_tokens, is_marks=True)
 
                         for cat, vals in cat_records.items():
                             o_rank = vals['open_rank']
@@ -538,41 +558,41 @@ def parse_maha_selection_pdf(
                 page = doc[pno]
                 page_text = page.get_text()
 
-        if progress_callback:
-            progress_callback(pno + 1, total_pages, f"Reading candidates on page {pno + 1} of {total_pages}...", len(allotments))
+            if progress_callback:
+                progress_callback(pno + 1, total_pages, f"Reading candidates on page {pno + 1} of {total_pages}...", len(allotments))
 
-        for line in page_text.split('\n'):
-            tokens = line.split()
-            if len(tokens) >= 5 and tokens[0].isdigit() and tokens[1].isdigit() and (len(tokens[2]) == 10 or tokens[2].isdigit()):
-                air = int(tokens[1])
-                m = re.search(r'([A-Za-z0-9\(\)\.\s]+)\s+(\d{4,5}):([^(\n]+)', line)
-                if m:
-                    raw_quota = m.group(1).strip()
-                    raw_quota = re.sub(r'\(EM[DR]\)', '', raw_quota).strip()
-                    q_tokens = raw_quota.split()
+            for line in page_text.split('\n'):
+                tokens = line.split()
+                if len(tokens) >= 5 and tokens[0].isdigit() and tokens[1].isdigit() and (len(tokens[2]) == 10 or tokens[2].isdigit()):
+                    air = int(tokens[1])
+                    m = re.search(r'([A-Za-z0-9\(\)\.\-\s]+)\s+(\d{4,5}):([^(\n]+)', line)
+                    if m:
+                        raw_quota = m.group(1).strip()
+                        raw_quota = re.sub(r'\(EM[DR]\)', '', raw_quota).strip()
+                        q_tokens = raw_quota.split()
 
-                    if not q_tokens:
-                        quota = "OPEN"
-                    elif q_tokens[-1] == "(W)" and len(q_tokens) >= 2:
-                        quota = f"{q_tokens[-2]} (W)"
-                    else:
-                        quota = q_tokens[-1]
+                        if not q_tokens:
+                            quota = "OPEN"
+                        elif q_tokens[-1] == "(W)" and len(q_tokens) >= 2:
+                            quota = f"{q_tokens[-2]} (W)"
+                        else:
+                            quota = q_tokens[-1]
 
-                    code = m.group(2).strip().lstrip('0')
-                    cname = m.group(3).strip()
-                    college_names[code] = cname
+                        code = m.group(2).strip().lstrip('0')
+                        cname = m.group(3).strip()
+                        college_names[code] = cname
 
-                    prefix = code[0] if code else '1'
-                    course = "MBBS"
-                    if prefix == '1': course = "MBBS"
-                    elif prefix == '2': course = "BDS"
-                    elif prefix == '3': course = "BAMS"
-                    elif prefix == '4': course = "BHMS"
-                    elif prefix == '5': course = "BUMS"
-                    elif prefix == '6': course = "BPTH"
+                        prefix = code[0] if code else '1'
+                        course = "MBBS"
+                        if prefix == '1': course = "MBBS"
+                        elif prefix == '2': course = "BDS"
+                        elif prefix == '3': course = "BAMS"
+                        elif prefix == '4': course = "BHMS"
+                        elif prefix == '5': course = "BUMS"
+                        elif prefix == '6': course = "BPTH"
 
-                    key = (code, course, quota)
-                    allotments[key].append(air)
+                        key = (code, course, quota)
+                        allotments[key].append(air)
 
     finally:
         with FITZ_LOCK:
@@ -780,10 +800,59 @@ def parse_mcc_pdf(
 # ==============================================================================
 # DUAL DATABASE INGESTION: PostgreSQL (Supabase) + Local SQLite
 # ==============================================================================
+MAX_NEET_RANK = 3_000_000
+_TEST_PLACEHOLDER_RX = re.compile(r'^(test\d*|dummy\d*|sample\d*)$|\btest\s+medical\s+college\b', re.IGNORECASE)
+
+
+def validate_medical_record(r: Dict[str, Any]) -> bool:
+    """
+    Validates a parsed medical cutoff record before database insertion.
+    Rejects synthetic test entries, inverted ranks, impossible NEET ranks/scores, and zero-seat rows.
+    """
+    code = str(r.get("college_code") or "").strip()
+    name = str(r.get("college_name") or "").strip()
+    if not code or not name:
+        return False
+    if _TEST_PLACEHOLDER_RX.search(code) or _TEST_PLACEHOLDER_RX.search(name):
+        return False
+
+    o_rank = r.get("opening_rank")
+    c_rank = r.get("closing_rank")
+    if o_rank is not None and (o_rank <= 0 or o_rank > MAX_NEET_RANK):
+        return False
+    if c_rank is not None and (c_rank <= 0 or c_rank > MAX_NEET_RANK):
+        return False
+    if o_rank is not None and c_rank is not None and o_rank > c_rank:
+        return False
+
+    o_score = r.get("opening_score")
+    c_score = r.get("closing_score")
+    if o_score is not None and (o_score <= 0 or o_score > 720):
+        return False
+    if c_score is not None and (c_score <= 0 or c_score > 720):
+        return False
+    if o_score is not None and c_score is not None and o_score < c_score:
+        return False
+
+    seats = r.get("allotted_seats", 1)
+    if seats is not None and seats <= 0:
+        return False
+
+    return True
+
+
 def save_medical_records(records: List[Dict[str, Any]], counselling_type: str, progress_callback=None) -> int:
     """
     Saves parsed cutoff records into Supabase PostgreSQL (if active) and SQLite simultaneously.
     """
+    if not records:
+        return 0
+
+    valid_records = [r for r in records if validate_medical_record(r)]
+    rejected = len(records) - len(valid_records)
+    if rejected:
+        logger.warning(f"[Medical Import] Rejected {rejected} invalid/test records before DB insertion.")
+    records = valid_records
     if not records:
         return 0
 
@@ -911,7 +980,7 @@ def save_medical_records(records: List[Dict[str, Any]], counselling_type: str, p
         cur = conn_sqlite.cursor()
         
         from app.medical_db import load_maharashtra_college_lookup
-        college_lookup = load_maharashtra_college_lookup() if target_counselling == "state" else {}
+        college_lookup = load_maharashtra_college_lookup() if counselling_type == "state" else {}
 
         # Colleges
         for r in records:

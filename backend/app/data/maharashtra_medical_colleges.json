@@ -2308,10 +2308,5 @@
     "full_name": "Pbhmc, Chandrapur",
     "city": "Chandrapur",
     "source": "abbreviation_expansion"
-  },
-  "TEST999": {
-    "full_name": "Test Medical College",
-    "city": "Mumbai",
-    "source": "abbreviation_expansion"
   }
 }
