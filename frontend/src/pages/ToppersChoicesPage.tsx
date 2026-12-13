@@ -10,6 +10,7 @@ import {
   BookOpen,
   ArrowRight,
   Calendar,
+  FlaskConical,
 } from 'lucide-react';
 
 interface TopperProfile {
@@ -224,6 +225,140 @@ const MEDICAL_TOPPERS: Record<'2026' | '2025', TopperProfile[]> = {
   ],
 };
 
+const IISER_IAT_TOPPERS: Record<'2026' | '2025', TopperProfile[]> = {
+  '2026': [
+    {
+      rank: 1,
+      name: 'Soumyaneel Mukherjee',
+      score: '240 / 240 Marks',
+      stateOrZone: 'West Bengal',
+      college: 'IISc Bengaluru',
+      branch: 'B.S. (Research) / Pure Sciences',
+      photoUrl: '/toppers/iat_2026_air1.jpg',
+      cutoffLink: '/iiser',
+    },
+    {
+      rank: 2,
+      name: 'AIR 2 (Private Scorecard)',
+      score: 'Top Percentile (IAT 2026)',
+      stateOrZone: 'All India',
+      college: 'IISc Bengaluru / IISER Pune',
+      branch: 'B.S. (Research) / BS-MS Dual Degree',
+      photoUrl: '/toppers/iat_2026_air2.jpg',
+      cutoffLink: '/iiser',
+    },
+    {
+      rank: 3,
+      name: 'Yashwanth Seetharaman',
+      score: '235 / 240 Marks',
+      stateOrZone: 'All India',
+      college: 'IISc Bengaluru',
+      branch: 'B.S. (Research) / Pure Sciences',
+      photoUrl: '/toppers/iat_2026_air3.jpg',
+      cutoffLink: '/iiser',
+    },
+  ],
+  '2025': [
+    {
+      rank: 1,
+      name: 'Jeswin Kuriakose',
+      score: '240 / 240 Marks',
+      stateOrZone: 'Kerala',
+      college: 'IISc Bengaluru',
+      branch: 'B.S. (Research) / Pure Sciences',
+      photoUrl: '/toppers/iat_2025_air1.jpg',
+      cutoffLink: '/iiser',
+    },
+    {
+      rank: 2,
+      name: 'Dishaanth Basu',
+      score: '240 / 240 Marks (Tie)',
+      stateOrZone: 'West Bengal',
+      college: 'IISc Bengaluru',
+      branch: 'B.S. (Research) / Pure Sciences',
+      photoUrl: '/toppers/iat_2025_air2.jpg',
+      cutoffLink: '/iiser',
+    },
+    {
+      rank: 3,
+      name: 'AIR 3 (SciAstra Highlight)',
+      score: 'Top Percentile (IAT 2025)',
+      stateOrZone: 'All India',
+      college: 'IISc Bengaluru',
+      branch: 'B.S. (Research) / Pure Sciences',
+      photoUrl: '/toppers/iat_2025_air3.jpg',
+      cutoffLink: '/iiser',
+    },
+  ],
+};
+
+const NEST_TOPPERS: Record<'2026' | '2025', TopperProfile[]> = {
+  '2026': [
+    {
+      rank: 1,
+      name: 'Sanidhya Kshitij Dongre',
+      score: '160.40 Marks',
+      stateOrZone: 'All India',
+      college: 'NISER Bhubaneswar / UM-DAE CEBS',
+      branch: '5-Year Integrated M.Sc. (Basic Sciences)',
+      photoUrl: '/toppers/nest_2026_air1.jpg',
+      cutoffLink: '/iiser',
+    },
+    {
+      rank: 2,
+      name: 'AIR 2 (Private Scorecard)',
+      score: 'Top Percentile (NEST 2026)',
+      stateOrZone: 'All India',
+      college: 'NISER Bhubaneswar',
+      branch: '5-Year Integrated M.Sc. (Physics / Math)',
+      photoUrl: '/toppers/nest_2026_air2.jpg',
+      cutoffLink: '/iiser',
+    },
+    {
+      rank: 3,
+      name: 'AIR 3 (Private Scorecard)',
+      score: 'Top Percentile (NEST 2026)',
+      stateOrZone: 'All India',
+      college: 'UM-DAE CEBS, Mumbai',
+      branch: '5-Year Integrated M.Sc. (Basic Sciences)',
+      photoUrl: '/toppers/nest_2026_air3.jpg',
+      cutoffLink: '/iiser',
+    },
+  ],
+  '2025': [
+    {
+      rank: 1,
+      name: 'AIR 1 (Roll No. 100531000045)',
+      score: 'General Merit Rank 1',
+      stateOrZone: 'All India',
+      college: 'NISER Bhubaneswar',
+      branch: '5-Year Integrated M.Sc. (Basic Sciences)',
+      photoUrl: '/toppers/nest_2025_air1.jpg',
+      cutoffLink: '/iiser',
+    },
+    {
+      rank: 2,
+      name: 'AIR 2 (Private Scorecard)',
+      score: 'Top Percentile (NEST 2025)',
+      stateOrZone: 'All India',
+      college: 'NISER Bhubaneswar',
+      branch: '5-Year Integrated M.Sc. (Basic Sciences)',
+      photoUrl: '/toppers/nest_2025_air2.jpg',
+      cutoffLink: '/iiser',
+    },
+    {
+      rank: 3,
+      name: 'AIR 3 (Private Scorecard)',
+      score: 'Top Percentile (NEST 2025)',
+      stateOrZone: 'All India',
+      college: 'UM-DAE CEBS, Mumbai',
+      branch: '5-Year Integrated M.Sc. (Basic Sciences)',
+      photoUrl: '/toppers/nest_2025_air3.jpg',
+      cutoffLink: '/iiser',
+    },
+  ],
+};
+
 function getInitials(name: string): string {
   const parts = name.trim().split(/\s+/);
   if (parts.length === 1) return parts[0].substring(0, 2).toUpperCase();
@@ -288,18 +423,47 @@ const TopperPhoto: React.FC<{
   );
 };
 
+type StreamKind = 'engineering' | 'medical' | 'research';
+
+const STREAM_THEMES: Record<
+  StreamKind,
+  {
+    cardBorder: string;
+    boxBg: string;
+    iconText: string;
+    branchLabel: string;
+  }
+> = {
+  engineering: {
+    cardBorder: 'border-indigo-200/80 hover:border-indigo-400',
+    boxBg: 'bg-indigo-50/50 border-indigo-100',
+    iconText: 'text-indigo-600',
+    branchLabel: 'Selected Branch',
+  },
+  medical: {
+    cardBorder: 'border-emerald-200/80 hover:border-emerald-400',
+    boxBg: 'bg-emerald-50/50 border-emerald-100',
+    iconText: 'text-emerald-600',
+    branchLabel: 'Selected Course',
+  },
+  research: {
+    cardBorder: 'border-violet-200/80 hover:border-violet-400',
+    boxBg: 'bg-violet-50/50 border-violet-100',
+    iconText: 'text-violet-600',
+    branchLabel: 'Selected Program',
+  },
+};
+
 const TopperCard: React.FC<{
   topper: TopperProfile;
-  stream: 'engineering' | 'medical';
+  stream: StreamKind;
 }> = ({ topper, stream }) => {
   const rankStyle = RANK_STYLES[topper.rank];
-  const isEng = stream === 'engineering';
+  const theme = STREAM_THEMES[stream];
 
   return (
     <div
-      className={`bg-white rounded-2xl border ${
-        isEng ? 'border-indigo-200/80 hover:border-indigo-400' : 'border-emerald-200/80 hover:border-emerald-400'
-      } p-5 shadow-xs hover:shadow-md transition-all flex flex-col justify-between gap-4`}
+      className={`bg-white rounded-2xl border ${theme.cardBorder} p-5 shadow-xs hover:shadow-md transition-all flex flex-col justify-between gap-4`}
     >
       <div className="space-y-4">
         {/* Top Row: Rank Badge & Score */}
@@ -331,17 +495,9 @@ const TopperCard: React.FC<{
         </div>
 
         {/* Selected College & Branch */}
-        <div
-          className={`rounded-xl p-3.5 space-y-2.5 border ${
-            isEng ? 'bg-indigo-50/50 border-indigo-100' : 'bg-emerald-50/50 border-emerald-100'
-          }`}
-        >
+        <div className={`rounded-xl p-3.5 space-y-2.5 border ${theme.boxBg}`}>
           <div className="flex items-start gap-2.5">
-            <Building2
-              className={`w-4 h-4 mt-0.5 shrink-0 ${
-                isEng ? 'text-indigo-600' : 'text-emerald-600'
-              }`}
-            />
+            <Building2 className={`w-4 h-4 mt-0.5 shrink-0 ${theme.iconText}`} />
             <div>
               <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block">
                 Selected College
@@ -353,14 +509,10 @@ const TopperCard: React.FC<{
           </div>
 
           <div className="flex items-start gap-2.5 pt-2 border-t border-slate-200/60">
-            <BookOpen
-              className={`w-4 h-4 mt-0.5 shrink-0 ${
-                isEng ? 'text-indigo-600' : 'text-emerald-600'
-              }`}
-            />
+            <BookOpen className={`w-4 h-4 mt-0.5 shrink-0 ${theme.iconText}`} />
             <div>
               <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block">
-                {isEng ? 'Selected Branch' : 'Selected Course'}
+                {theme.branchLabel}
               </span>
               <span className="text-xs font-semibold text-slate-800">
                 {topper.branch}
@@ -375,11 +527,13 @@ const TopperCard: React.FC<{
 
 export const ToppersChoicesPage: React.FC = () => {
   const [selectedYear, setSelectedYear] = useState<'2026' | '2025'>('2026');
-  const [activeStream, setActiveStream] = useState<'all' | 'engineering' | 'medical'>('all');
+  const [activeStream, setActiveStream] = useState<'all' | StreamKind>('all');
 
   const jeeToppers = ENGINEERING_TOPPERS[selectedYear];
   const mhtCetToppers = MHT_CET_TOPPERS[selectedYear];
   const neetToppers = MEDICAL_TOPPERS[selectedYear];
+  const iiserToppers = IISER_IAT_TOPPERS[selectedYear];
+  const nestToppers = NEST_TOPPERS[selectedYear];
 
   return (
     <div className="min-h-screen bg-slate-50 p-4 sm:p-6 lg:p-8 space-y-6">
@@ -396,7 +550,7 @@ export const ToppersChoicesPage: React.FC = () => {
               Toppers Choices
             </h1>
             <p className="text-slate-300 text-sm max-w-2xl">
-              Explore the top 3 candidates in JEE Advanced &amp; MHT-CET (Engineering) and NEET-UG (Medical) along with their chosen colleges and branches.
+              Explore the top 3 candidates in JEE Advanced &amp; MHT-CET (Engineering), NEET-UG (Medical), and IISER (IAT) &amp; NEST (Research) along with their chosen institutes and programs.
             </p>
           </div>
 
@@ -425,12 +579,13 @@ export const ToppersChoicesPage: React.FC = () => {
             </div>
 
             {/* Stream Filter */}
-            <div className="flex items-center gap-1 bg-slate-950/70 border border-slate-700/80 p-1 rounded-xl">
+            <div className="flex items-center gap-1 bg-slate-950/70 border border-slate-700/80 p-1 rounded-xl flex-wrap">
               {(
                 [
-                  { key: 'all', label: 'Both' },
+                  { key: 'all', label: 'All' },
                   { key: 'engineering', label: 'Engineering' },
                   { key: 'medical', label: 'Medical' },
+                  { key: 'research', label: 'IISER & NEST' },
                 ] as const
               ).map((tab) => (
                 <button
@@ -602,6 +757,98 @@ export const ToppersChoicesPage: React.FC = () => {
           </section>
         )}
       </div>
+
+      {/* Research & Sciences: IISER Aptitude Test (IAT) */}
+      {(activeStream === 'all' || activeStream === 'research') && (
+        <section className="space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-white border border-violet-200/80 rounded-xl px-5 py-4 shadow-xs">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-violet-100 text-violet-700 flex items-center justify-center shrink-0">
+                <FlaskConical className="w-5 h-5" />
+              </div>
+              <div>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <h2 className="text-lg font-extrabold text-slate-900">
+                    Research &amp; Sciences — IISER Aptitude Test (IAT) {selectedYear}
+                  </h2>
+                  <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-violet-50 text-violet-700 border border-violet-200">
+                    Top 3 AIR
+                  </span>
+                </div>
+                <p className="text-xs text-slate-500">
+                  Premier IISc &amp; IISER selections by top IAT rankers (note: IAT issues private scorecards rather than a public consolidated rank list)
+                </p>
+              </div>
+            </div>
+
+            <Link
+              to="/iiser"
+              className="inline-flex items-center gap-1.5 text-xs font-bold text-violet-700 hover:text-violet-800 shrink-0"
+            >
+              <FlaskConical className="w-4 h-4" />
+              <span>All IISER Cutoffs</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </Link>
+          </div>
+
+          <div className="grid gap-4 grid-cols-1 md:grid-cols-3">
+            {iiserToppers.map((topper) => (
+              <TopperCard
+                key={`iat-${selectedYear}-${topper.rank}`}
+                topper={topper}
+                stream="research"
+              />
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* Research & Sciences: NEST */}
+      {(activeStream === 'all' || activeStream === 'research') && (
+        <section className="space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-white border border-violet-200/80 rounded-xl px-5 py-4 shadow-xs">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-violet-100 text-violet-700 flex items-center justify-center shrink-0">
+                <FlaskConical className="w-5 h-5" />
+              </div>
+              <div>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <h2 className="text-lg font-extrabold text-slate-900">
+                    Research &amp; Sciences — NEST {selectedYear}
+                  </h2>
+                  <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-violet-50 text-violet-700 border border-violet-200">
+                    Top 3 AIR
+                  </span>
+                </div>
+                <p className="text-xs text-slate-500">
+                  NISER Bhubaneswar &amp; UM-DAE CEBS Mumbai selections by top NEST rankers (official lists publish roll numbers rather than public names)
+                </p>
+              </div>
+            </div>
+
+            <a
+              href="https://www.nestexam.in/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 text-xs font-bold text-violet-700 hover:text-violet-800 shrink-0"
+            >
+              <FlaskConical className="w-4 h-4" />
+              <span>Official NEST Portal</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </a>
+          </div>
+
+          <div className="grid gap-4 grid-cols-1 md:grid-cols-3">
+            {nestToppers.map((topper) => (
+              <TopperCard
+                key={`nest-${selectedYear}-${topper.rank}`}
+                topper={topper}
+                stream="research"
+              />
+            ))}
+          </div>
+        </section>
+      )}
     </div>
   );
 };
