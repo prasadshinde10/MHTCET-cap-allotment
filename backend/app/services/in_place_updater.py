@@ -262,15 +262,17 @@ set /a retries=0
 tasklist /FI "PID eq {current_pid}" 2>nul | find "{current_pid}" >nul
 if not errorlevel 1 (
     set /a retries+=1
-    if %retries% GEQ 20 goto force_copy
+    if %retries% GEQ 10 goto force_copy
     ping -n 2 127.0.0.1 > nul
     goto wait_loop
 )
 :force_copy
+echo Ensuring no lingering CAP_Portal.exe instances hold file locks...
+taskkill /F /IM CAP_Portal.exe >nul 2>&1
 ping -n 2 127.0.0.1 > nul
 
 echo Overwriting application files...
-robocopy "{staging_dir}" "{app_dir}" /E /IS /IT /R:5 /W:2 /NFL /NDL /NJH /NJS
+robocopy "{staging_dir}" "{app_dir}" /E /IS /IT /R:2 /W:1 /NFL /NDL /NJH /NJS
 
 echo Cleaning up staging directory...
 rmdir /S /Q "{cleanup_dir}"

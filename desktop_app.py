@@ -42,12 +42,21 @@ logger = logging.getLogger("desktop_app")
 
 def create_server_socket(host: str = "127.0.0.1", port: int = 8000) -> socket.socket:
     """Creates a bound listening socket, falling back to dual-stack IPv6 if IPv4 bind fails."""
+    def _configure_reuse(sock_obj: socket.socket):
+        if sys.platform == "win32":
+            # On Windows, SO_REUSEADDR allows port hijacking by multiple processes.
+            # SO_EXCLUSIVEADDRUSE ensures only one process can bind the port.
+            if hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
+                sock_obj.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        else:
+            sock_obj.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            if hasattr(socket, "SO_REUSEPORT"):
+                sock_obj.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEPORT, 1)
+
     if ":" not in host:
         try:
             sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-            sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-            if hasattr(socket, "SO_REUSEPORT"):
-                sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEPORT, 1)
+            _configure_reuse(sock)
             sock.bind((host, port))
             sock.listen(128)
             sock.set_inheritable(True)
@@ -55,9 +64,7 @@ def create_server_socket(host: str = "127.0.0.1", port: int = 8000) -> socket.so
         except OSError:
             sock.close()
     sock = socket.socket(socket.AF_INET6, socket.SOCK_STREAM)
-    sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-    if hasattr(socket, "SO_REUSEPORT"):
-        sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEPORT, 1)
+    _configure_reuse(sock)
     sock.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, 0)
     sock.bind(('::', port))
     sock.listen(128)

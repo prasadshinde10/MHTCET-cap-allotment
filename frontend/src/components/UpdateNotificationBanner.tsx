@@ -11,7 +11,8 @@ export const UpdateNotificationBanner: React.FC = () => {
   const { data: updateData } = useQuery({
     queryKey: ['softwareUpdateCheck'],
     queryFn: () => checkForUpdates(false),
-    staleTime: 1000 * 60 * 15, // 15 minutes
+    staleTime: 1000 * 60, // 1 minute
+    refetchInterval: 1000 * 60 * 2, // Check every 2 minutes
     retry: 1,
   });
 

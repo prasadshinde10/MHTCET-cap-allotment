@@ -14,7 +14,7 @@ export const Topbar: React.FC = () => {
   const { data: updateData } = useQuery({
     queryKey: ['softwareUpdateCheck'],
     queryFn: () => checkForUpdates(false),
-    staleTime: 1000 * 60 * 15,
+    staleTime: 1000 * 60,
   });
 
   const getPageInfo = () => {

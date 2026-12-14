@@ -9,11 +9,11 @@ from app.config import get_settings
 import os
 import sys
 
-# In-memory cache for GitHub release checks (30 minutes TTL)
+# Short in-memory cache for GitHub release checks (60 seconds TTL) to deduplicate burst requests
 _UPDATE_CACHE: Dict[str, Any] = {
     "data": None,
     "timestamp": 0,
-    "ttl_seconds": 1800,  # 30 minutes
+    "ttl_seconds": 60,  # 1 minute
 }
 
 GITHUB_REPO = "prasadshinde10/MHTCET-cap-allotment"
