@@ -38,11 +38,56 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
   const [isRestarting, setIsRestarting] = useState<boolean>(false);
   const pollingTimerRef = useRef<number | null>(null);
 
+  const reconnectTimerRef = useRef<number | null>(null);
+
   const stopPolling = () => {
     if (pollingTimerRef.current !== null) {
       window.clearInterval(pollingTimerRef.current);
       pollingTimerRef.current = null;
     }
+  };
+
+  const stopReconnectPolling = () => {
+    if (reconnectTimerRef.current !== null) {
+      window.clearInterval(reconnectTimerRef.current);
+      reconnectTimerRef.current = null;
+    }
+  };
+
+  const startReconnectPolling = () => {
+    stopReconnectPolling();
+    let sawDisconnect = false;
+    let attempts = 0;
+    const maxAttempts = 40; // ~60s at 1.5s intervals
+
+    // Wait 3s for old server to shut down and batch script to overwrite files
+    window.setTimeout(() => {
+      reconnectTimerRef.current = window.setInterval(async () => {
+        attempts += 1;
+        try {
+          const resp = await fetch('/health', { cache: 'no-store' });
+          if (resp.ok) {
+            const data = await resp.json().catch(() => null);
+            const versionChanged =
+              data?.version &&
+              updateData?.current_version &&
+              data.version !== updateData.current_version;
+            if (sawDisconnect || versionChanged) {
+              stopReconnectPolling();
+              window.location.reload();
+            }
+          } else {
+            sawDisconnect = true;
+          }
+        } catch {
+          sawDisconnect = true;
+        }
+
+        if (attempts >= maxAttempts) {
+          stopReconnectPolling();
+        }
+      }, 1500);
+    }, 3000);
   };
 
   // Poll update progress
@@ -57,12 +102,13 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
         stopPolling();
         setIsUpdating(false);
         setIsRestarting(true);
-        // Automatically trigger restart & apply
+        // Automatically trigger restart & apply, then poll /health to reload
         try {
           await restartAndApplyUpdate();
         } catch (e) {
           console.error('Restart trigger error:', e);
         }
+        startReconnectPolling();
       } else if (p.status === 'failed') {
         stopPolling();
         setIsUpdating(false);
@@ -78,8 +124,12 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
       pollStatus();
     } else {
       stopPolling();
+      stopReconnectPolling();
     }
-    return () => stopPolling();
+    return () => {
+      stopPolling();
+      stopReconnectPolling();
+    };
   }, [isOpen]);
 
   const handleStartInPlaceUpdate = async () => {

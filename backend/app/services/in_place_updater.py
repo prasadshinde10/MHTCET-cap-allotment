@@ -217,7 +217,16 @@ def restart_and_apply_update() -> Dict[str, Any]:
     try:
         backup_dir = os.path.join(app_dir, "backups", f"pre_update_{int(time.time())}")
         os.makedirs(backup_dir, exist_ok=True)
-        for db_name in ["cutoff.db", "csab.db", "josaa.db", "medical.db", "iiser.db"]:
+        for db_name in [
+            "cutoff.db",
+            "csab.db",
+            "josaa.db",
+            "medical.db",
+            "medical_central.db",
+            "medical_state.db",
+            "iiser.db",
+            "bits.db",
+        ]:
             for folder in [app_dir, os.path.join(app_dir, "backend")]:
                 src = os.path.join(folder, db_name)
                 if os.path.isfile(src):
@@ -226,9 +235,18 @@ def restart_and_apply_update() -> Dict[str, Any]:
     except Exception as e:
         logger.warning(f"Could not complete pre-update backup: {e}")
 
+    # Determine temp root directory to clean up (cap_portal_update_*)
+    parent_dir = os.path.dirname(staging_dir)
+    cleanup_dir = (
+        parent_dir
+        if os.path.basename(parent_dir).startswith("cap_portal_update_")
+        else staging_dir
+    )
+
     # Platform-specific detached script
     is_windows = sys.platform.startswith("win")
     script_dir = tempfile.gettempdir()
+    current_pid = os.getpid()
 
     if is_windows:
         updater_script = os.path.join(script_dir, "apply_cap_portal_update.bat")
@@ -238,30 +256,40 @@ chcp 65001 > nul
 echo ======================================================
 echo   Applying CAP Allotment Portal In-Place Update...
 echo ======================================================
-echo Waiting for existing application process to close...
-timeout /t 3 /nobreak > nul
+echo Waiting for existing application process (PID {current_pid}) to close...
+set /a retries=0
+:wait_loop
+tasklist /FI "PID eq {current_pid}" 2>nul | find "{current_pid}" >nul
+if not errorlevel 1 (
+    set /a retries+=1
+    if %retries% GEQ 20 goto force_copy
+    ping -n 2 127.0.0.1 > nul
+    goto wait_loop
+)
+:force_copy
+ping -n 2 127.0.0.1 > nul
 
 echo Overwriting application files...
-xcopy /E /Y /I "{staging_dir}\\*" "{app_dir}\\"
+robocopy "{staging_dir}" "{app_dir}" /E /IS /IT /R:5 /W:2 /NFL /NDL /NJH /NJS
 
 echo Cleaning up staging directory...
-rmdir /S /Q "{staging_dir}"
+rmdir /S /Q "{cleanup_dir}"
 
 echo Restarting application...
 cd /d "{app_dir}"
 if exist "{app_dir}\\CAP_Portal.exe" (
-    start "" "{app_dir}\\CAP_Portal.exe"
+    start "CAP_Portal" "{app_dir}\\CAP_Portal.exe"
 ) else if exist "{app_dir}\\start.bat" (
-    start "" "{app_dir}\\start.bat"
+    start "CAP_Portal" "{app_dir}\\start.bat"
 )
 exit
 """)
-        # Launch detached batch script
-        DETACHED_PROCESS = 0x00000008
+        # Launch detached batch script without console window (ping/tasklist work without stdin)
+        CREATE_NO_WINDOW = 0x08000000
         CREATE_NEW_PROCESS_GROUP = 0x00000200
         subprocess.Popen(
             ["cmd.exe", "/c", updater_script],
-            creationflags=DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP,
+            creationflags=CREATE_NO_WINDOW | CREATE_NEW_PROCESS_GROUP,
             close_fds=True,
         )
 
