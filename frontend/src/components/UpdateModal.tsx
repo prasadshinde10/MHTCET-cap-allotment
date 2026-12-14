@@ -36,6 +36,7 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
   const [progress, setProgress] = useState<UpdateProgressResult | null>(null);
   const [isUpdating, setIsUpdating] = useState<boolean>(false);
   const [isRestarting, setIsRestarting] = useState<boolean>(false);
+  const [reconnectTimedOut, setReconnectTimedOut] = useState<boolean>(false);
   const pollingTimerRef = useRef<number | null>(null);
 
   const reconnectTimerRef = useRef<number | null>(null);
@@ -56,6 +57,7 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
 
   const startReconnectPolling = () => {
     stopReconnectPolling();
+    setReconnectTimedOut(false);
     let sawDisconnect = false;
     let attempts = 0;
     const maxAttempts = 40; // ~60s at 1.5s intervals
@@ -85,6 +87,7 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
 
         if (attempts >= maxAttempts) {
           stopReconnectPolling();
+          setReconnectTimedOut(true);
         }
       }, 1500);
     }, 3000);
@@ -409,9 +412,21 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
               </>
             )}
             {isRestarting && (
-              <span className="text-xs text-indigo-600 font-medium animate-pulse">
-                Please wait, restarting...
-              </span>
+              reconnectTimedOut ? (
+                <Button
+                  variant="primary"
+                  size="sm"
+                  onClick={() => window.location.reload()}
+                  className="flex items-center gap-1.5"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" />
+                  <span>Reload Page</span>
+                </Button>
+              ) : (
+                <span className="text-xs text-indigo-600 font-medium animate-pulse">
+                  Please wait, restarting...
+                </span>
+              )
             )}
           </div>
         </div>
